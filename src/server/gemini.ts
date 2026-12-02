@@ -60,25 +60,25 @@ interface ClientLike {
 
 const PREFERENCES: Record<TaskKind, string[]> = {
   analyze: [
+    "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-4-hydrogen",
+    "gemini-4-argon",
     "gemini-3.8-flash",
-    "gemini-3.5-flash",
   ],
   research: [
+    "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-4-hydrogen",
+    "gemini-4-argon",
     "gemini-3.8-flash",
-    "gemini-3.5-flash",
   ],
   write: [
+    "gemini-4-hydrogen",
+    "gemini-4-argon",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-4-hydrogen",
     "gemini-3.8-flash",
-    "gemini-3.5-flash",
   ],
   qc: [
     "gemini-3.5-flash-lite",
@@ -87,9 +87,10 @@ const PREFERENCES: Record<TaskKind, string[]> = {
     "gemini-3.8-flash",
   ],
   refine: [
+    "gemini-4-hydrogen",
+    "gemini-4-argon",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-4-hydrogen",
     "gemini-3.8-flash",
   ],
 };

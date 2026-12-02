@@ -20,6 +20,7 @@ export function parseGenerationBody(body: unknown): {
     tone: raw.tone,
     length: raw.length,
     languageMix: raw.languageMix,
+    layoutStyle: raw.layoutStyle,
     keywordsInclude: typeof raw.keywordsInclude === "string" ? raw.keywordsInclude : undefined,
     notes: typeof raw.notes === "string" ? raw.notes : undefined,
     deepResearch: raw.deepResearch !== false,

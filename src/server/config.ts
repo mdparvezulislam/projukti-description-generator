@@ -1,4 +1,4 @@
-import type { AppConfig, LanguageMix, LengthMode, ModelBinding, TaskKind, Tone } from "../types";
+import type { AppConfig, DescriptionLayout, LanguageMix, LengthMode, ModelBinding, TaskKind, Tone } from "../types";
 import { probeDatabaseStatus } from "../db/client";
 import { isCloudflareWorkersRuntime, readRuntimeVar } from "../db/env";
 import { deleteSetting, getSetting, libraryStats, setSetting } from "../db/repository";
@@ -14,12 +14,14 @@ export const DEFAULTS: {
   tone: Tone;
   length: LengthMode;
   languageMix: LanguageMix;
+  layoutStyle: DescriptionLayout;
   deepResearch: boolean;
 } = {
   brand: "Projukti",
   tone: "persuasive",
   length: "standard",
   languageMix: "60-40",
+  layoutStyle: "editorial-pro",
   deepResearch: true,
 };
 

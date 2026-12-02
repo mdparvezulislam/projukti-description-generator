@@ -1,4 +1,5 @@
-import type { LanguageMix, LengthMode, Tone } from "../types";
+import type { DescriptionLayout, LanguageMix, LengthMode, Tone } from "../types";
+import { isDescriptionLayout, LAYOUT_OPTIONS } from "./layouts";
 
 export interface StudioDraft {
   productContent: string;
@@ -8,6 +9,7 @@ export interface StudioDraft {
   tone: Tone;
   length: LengthMode;
   languageMix: LanguageMix;
+  layoutStyle: DescriptionLayout;
   keywordsInclude: string;
   notes: string;
   deepResearch: boolean;
@@ -21,6 +23,7 @@ export const DEFAULT_DRAFT: StudioDraft = {
   tone: "persuasive",
   length: "standard",
   languageMix: "60-40",
+  layoutStyle: "editorial-pro",
   keywordsInclude: "",
   notes: "",
   deepResearch: true,
@@ -60,6 +63,8 @@ export const LANGUAGE_MIXES: Array<{ value: LanguageMix; label: string; hint: st
   { value: "english", label: "English", hint: "English only" },
 ];
 
+export const LAYOUT_STYLES = LAYOUT_OPTIONS;
+
 const DRAFT_KEY = "projukti.draft.v2";
 const DEFAULTS_KEY = "projukti.defaults.v2";
 
@@ -69,6 +74,7 @@ export const STYLE_KEYS = [
   "tone",
   "length",
   "languageMix",
+  "layoutStyle",
   "category",
   "deepResearch",
 ] as const satisfies ReadonlyArray<keyof StudioDraft>;
@@ -85,6 +91,10 @@ function isLength(value: unknown): value is LengthMode {
 
 function isMix(value: unknown): value is LanguageMix {
   return LANGUAGE_MIXES.some((mix) => mix.value === value);
+}
+
+function isLayout(value: unknown): value is DescriptionLayout {
+  return isDescriptionLayout(value);
 }
 
 function safeParse(raw: string | null): Record<string, unknown> | null {
@@ -112,6 +122,7 @@ export function coerceDraft(parsed: Record<string, unknown> | null): StudioDraft
     tone: isTone(parsed?.tone) ? (parsed.tone as Tone) : DEFAULT_DRAFT.tone,
     length: isLength(parsed?.length) ? (parsed.length as LengthMode) : DEFAULT_DRAFT.length,
     languageMix: isMix(parsed?.languageMix) ? (parsed.languageMix as LanguageMix) : DEFAULT_DRAFT.languageMix,
+    layoutStyle: isLayout(parsed?.layoutStyle) ? (parsed.layoutStyle as DescriptionLayout) : DEFAULT_DRAFT.layoutStyle,
     keywordsInclude: str(parsed?.keywordsInclude, DEFAULT_DRAFT.keywordsInclude),
     notes: str(parsed?.notes, DEFAULT_DRAFT.notes),
     deepResearch: parsed?.deepResearch !== false,

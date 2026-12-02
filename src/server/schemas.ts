@@ -11,6 +11,15 @@ const specItem = {
   required: ["label", "value"],
 };
 
+const featureItem = {
+  type: Type.OBJECT,
+  properties: {
+    title: { type: Type.STRING },
+    detail: { type: Type.STRING },
+  },
+  required: ["title", "detail"],
+};
+
 export const analysisSchema = {
   type: Type.OBJECT,
   properties: {
@@ -23,6 +32,7 @@ export const analysisSchema = {
     detectedFrom: { type: Type.STRING },
     visualNotes: stringArray,
     specs: { type: Type.ARRAY, items: specItem },
+    boxItems: stringArray,
     uncertainties: stringArray,
     searchQueries: stringArray,
   },
@@ -33,6 +43,7 @@ export const analysisSchema = {
     "detectedFrom",
     "visualNotes",
     "specs",
+    "boxItems",
     "uncertainties",
     "searchQueries",
   ],
@@ -58,6 +69,7 @@ export const researchSchema = {
     },
     priceHintBDT: { type: Type.STRING },
     commonSpecs: { type: Type.ARRAY, items: specItem },
+    verifiedBoxContents: stringArray,
     buyerQuestions: stringArray,
     claimsToAvoid: stringArray,
     verifiedFacts: stringArray,
@@ -67,6 +79,8 @@ export const researchSchema = {
     "marketInsights",
     "competitorTitles",
     "keywords",
+    "commonSpecs",
+    "verifiedBoxContents",
     "buyerQuestions",
     "claimsToAvoid",
     "verifiedFacts",
@@ -78,11 +92,12 @@ export const deepReadSchema = {
   properties: {
     facts: stringArray,
     specs: { type: Type.ARRAY, items: specItem },
+    boxContents: stringArray,
     priceNotes: stringArray,
     buyerQuestions: stringArray,
     warnings: stringArray,
   },
-  required: ["facts", "specs", "priceNotes", "buyerQuestions", "warnings"],
+  required: ["facts", "specs", "boxContents", "priceNotes", "buyerQuestions", "warnings"],
 };
 
 export const deliverablesSchema = {
@@ -94,10 +109,13 @@ export const deliverablesSchema = {
     metaTitle: { type: Type.STRING },
     metaDescription: { type: Type.STRING },
     tagline: { type: Type.STRING },
+    overview: { type: Type.STRING },
     focusKeywords: stringArray,
     tags: stringArray,
     highlights: stringArray,
+    keyFeatures: { type: Type.ARRAY, items: featureItem },
     bullets: stringArray,
+    whyChoose: stringArray,
     formattedHtml: { type: Type.STRING },
     plainText: { type: Type.STRING },
     specs: { type: Type.ARRAY, items: specItem },
@@ -132,10 +150,13 @@ export const deliverablesSchema = {
     "metaTitle",
     "metaDescription",
     "tagline",
+    "overview",
     "focusKeywords",
     "tags",
     "highlights",
+    "keyFeatures",
     "bullets",
+    "whyChoose",
     "formattedHtml",
     "plainText",
     "specs",

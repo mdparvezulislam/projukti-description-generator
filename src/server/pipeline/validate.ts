@@ -1,6 +1,7 @@
 import type {
   Deliverables,
   FaqItem,
+  FeatureItem,
   GenerationRequestInputs,
   ProductIdentity,
   QualityCheck,
@@ -8,7 +9,8 @@ import type {
   ResearchBrief,
   SpecItem,
 } from "../../types";
-import { containsInlineStyles, normalizeDescriptionHtml, STYLE } from "../lib/html";
+import { renderDescriptionLayoutHtml, renderDescriptionLayoutPlainText } from "../../lib/layouts";
+import { containsInlineStyles, normalizeDescriptionHtml } from "../lib/html";
 import { languageRatio, sanitizeText, slugify, stripHtml, truncate } from "../lib/text";
 import { ratioTargets } from "../prompts";
 
@@ -39,57 +41,54 @@ function cleanList(values: unknown, maxItems: number, maxLength = 300): string[]
   );
 }
 
-function cleanSpecs(values: unknown, maxItems = 16): SpecItem[] {
+function cleanSpecs(values: unknown, maxItems = 18): SpecItem[] {
   if (!Array.isArray(values)) return [];
   const items: SpecItem[] = [];
   for (const raw of values) {
     if (!raw || typeof raw !== "object") continue;
-    const label = clean((raw as SpecItem).label, 60);
-    const value = clean((raw as SpecItem).value, 220);
+    const label = clean((raw as SpecItem).label, 65);
+    const value = clean((raw as SpecItem).value, 240);
     if (!label || !value) continue;
     items.push({ label, value });
   }
   return uniqueBy(items, (item) => item.label).slice(0, maxItems);
 }
 
-function buildFallbackHtml(deliverables: Deliverables, brand: string): string {
-  const bullets = deliverables.bullets.length
-    ? deliverables.bullets
-    : deliverables.highlights.map((highlight) => highlight);
-  const specRows = deliverables.specs
-    .map(
-      (spec) =>
-        `<tr><td style="${STYLE.td}">${spec.label}</td><td style="${STYLE.td}">${spec.value}</td></tr>`
-    )
-    .join("\n");
-  const packageItems = deliverables.packageContents
-    .map((item) => `<li style="${STYLE.li}">${item}</li>`)
-    .join("\n");
-  const steps = deliverables.howToUse.map((step) => `<li style="${STYLE.li}">${step}</li>`).join("\n");
+function cleanKeyFeatures(values: unknown, maxItems = 8): FeatureItem[] {
+  if (!Array.isArray(values)) return [];
+  const items: FeatureItem[] = [];
+  for (const raw of values) {
+    if (!raw || typeof raw !== "object") continue;
+    const title = clean((raw as FeatureItem).title, 90);
+    const detail = clean((raw as FeatureItem).detail, 600);
+    if (!title || !detail) continue;
+    items.push({ title, detail });
+  }
+  return uniqueBy(items, (item) => item.title).slice(0, maxItems);
+}
 
-  return normalizeDescriptionHtml(`
-<h2 style="${STYLE.h2}">${deliverables.seoTitle}</h2>
-<p style="${STYLE.p}">${deliverables.plainText.split("\n")[0] || deliverables.tagline}</p>
-<h3 style="${STYLE.h3}">🔥 কেন এই প্রোডাক্টটি নেবেন? (Why Buy This Product?)</h3>
-<ul style="${STYLE.ul}">
-${bullets.map((bullet) => `<li style="${STYLE.li}">${bullet}</li>`).join("\n")}
-</ul>
-<h3 style="${STYLE.h3}">⚙️ স্পেসিফিকেশন (Specifications)</h3>
-<table style="${STYLE.table}"><tbody>
-<tr><th style="${STYLE.th}">Feature</th><th style="${STYLE.th}">Details</th></tr>
-${specRows}
-</tbody></table>
-<h3 style="${STYLE.h3}">📦 প্যাকেজে যা যা পাবেন (What's in the Box)</h3>
-<ul style="${STYLE.ul}">
-${packageItems}
-</ul>
-<h3 style="${STYLE.h3}">📖 যেভাবে ব্যবহার করবেন (How to Use)</h3>
-<ol style="${STYLE.ol}">
-${steps}
-</ol>
-<h3 style="${STYLE.h3}">✅ কেন ${brand} থেকে নেবেন? (Why Buy From Us)</h3>
-<p style="${STYLE.p}">${brand}-এর পক্ষ থেকে নিশ্চিত করা হচ্ছে অর্ডার প্রসেসিং, সারা বাংলাদেশে ক্যাশ অন ডেলিভারি এবং ডেলিভারির সময় প্রোডাক্ট যাচাই করে নেওয়ার সুযোগ।</p>
-`);
+function normalizeBoxItem(raw: string): string {
+  const trimmed = raw.trim().replace(/^[•\-*]\s*/, "");
+  if (!trimmed) return "";
+  if (/^\d+\s*[x×]/i.test(trimmed)) {
+    return trimmed.replace(/^(\d+)\s*[x×]\s*/i, "$1 x ");
+  }
+  return trimmed;
+}
+
+function buildFallbackHtml(
+  deliverables: Deliverables,
+  identity: ProductIdentity,
+  request: GenerationRequestInputs
+): string {
+  return normalizeDescriptionHtml(
+    renderDescriptionLayoutHtml(
+      deliverables,
+      identity,
+      { brand: request.brand, languageMix: request.languageMix },
+      request.layoutStyle || "editorial-pro"
+    )
+  );
 }
 
 const META_CTA = "Cash on delivery available across Bangladesh.";
@@ -166,9 +165,20 @@ export function normalizeDeliverables(
     );
   }
 
+  const overview = clean(raw.overview, 1000);
   const highlights = cleanList(raw.highlights, 8, 80);
+  const keyFeatures = cleanKeyFeatures(raw.keyFeatures, 8);
   const bullets = cleanList(raw.bullets, 8, 400);
-  const packageContents = cleanList(raw.packageContents, 10, 160);
+  const whyChoose = cleanList(raw.whyChoose, 7, 320);
+  const rawPackagePool = [
+    ...(Array.isArray(raw.packageContents) ? raw.packageContents : []),
+    ...(identity.boxItems || []),
+    ...(research.verifiedBoxContents || []),
+  ];
+  const packageContents = uniqueBy(
+    cleanList(rawPackagePool, 10, 180).map(normalizeBoxItem).filter(Boolean),
+    (item) => item.replace(/^\d+\s*x\s+/i, "")
+  );
   const howToUse = cleanList(raw.howToUse, 10, 300);
 
   const specPool = [
@@ -176,7 +186,7 @@ export function normalizeDeliverables(
     ...identity.specs,
     ...research.commonSpecs,
   ];
-  const specs = cleanSpecs(specPool, 16);
+  const specs = cleanSpecs(specPool, 18);
 
   const faqSource = Array.isArray(raw.faq) ? raw.faq : [];
   const faq: FaqItem[] = [];
@@ -199,22 +209,14 @@ export function normalizeDeliverables(
       `আসসালামু আলাইকুম! 🙌\n${identity.productName} সম্পর্কে জানতে চাচ্ছেন?\n✅ ${highlights.slice(0, 3).join("\n✅ ")}\n\nদাম জানতে ও অর্ডার করতে মেসেজ করুন।`,
   };
 
-  let plainText = clean(raw.plainText, 20000);
-  let formattedHtml = normalizeDescriptionHtml(clean(raw.formattedHtml, 40000));
+  let plainText = clean(raw.plainText, 24000);
+  let formattedHtml = normalizeDescriptionHtml(clean(raw.formattedHtml, 48000));
 
   const imageAltText =
     truncate(clean(raw.imageAltText, 200), 125) ||
     `${identity.productName} — ${identity.category} available at ${brand}`;
 
   if (!plainText && formattedHtml) plainText = stripHtml(formattedHtml);
-  if (!formattedHtml && plainText) {
-    formattedHtml = normalizeDescriptionHtml(
-      plainText
-        .split(/\n{2,}/)
-        .map((paragraph) => `<p style="${STYLE.p}">${paragraph.replace(/\n/g, "<br/>")}</p>`)
-        .join("\n")
-    );
-  }
 
   const deliverables: Deliverables = {
     seoTitle,
@@ -223,10 +225,13 @@ export function normalizeDeliverables(
     metaTitle,
     metaDescription,
     tagline,
+    overview: overview || undefined,
     focusKeywords: focusKeywords.length ? focusKeywords : [identity.productName, identity.category, brand],
     tags: tags.length ? tags.slice(0, 12) : [identity.category, brand, identity.productName],
     highlights,
+    keyFeatures: keyFeatures.length ? keyFeatures : undefined,
     bullets,
+    whyChoose: whyChoose.length ? whyChoose : undefined,
     formattedHtml,
     plainText,
     specs,
@@ -237,33 +242,70 @@ export function normalizeDeliverables(
     social,
   };
 
-  if (!deliverables.formattedHtml) {
-    deliverables.formattedHtml = buildFallbackHtml(deliverables, brand);
-  }
-  if (!deliverables.plainText) {
-    deliverables.plainText = stripHtml(deliverables.formattedHtml);
-  }
   if (!deliverables.highlights.length) {
     deliverables.highlights = (
       deliverables.bullets.length
         ? deliverables.bullets
         : deliverables.specs.map((spec) => `${spec.label}: ${spec.value}`)
     )
-      .slice(0, 4)
+      .slice(0, 5)
       .map((item) => truncate(item.replace(/<[^>]+>/g, ""), 60));
   }
   if (!deliverables.bullets.length) {
     deliverables.bullets = deliverables.highlights.map((highlight) => highlight);
   }
+  if (!deliverables.keyFeatures || !deliverables.keyFeatures.length) {
+    deliverables.keyFeatures = deliverables.bullets.slice(0, 5).map((bullet, idx) => {
+      const colon = bullet.indexOf(":");
+      if (colon > 1 && colon < 50) {
+        return { title: bullet.slice(0, colon).trim(), detail: bullet.slice(colon + 1).trim() };
+      }
+      return {
+        title: deliverables.specs[idx]?.label || `Feature ${idx + 1}`,
+        detail: bullet,
+      };
+    });
+  }
+  if (!deliverables.whyChoose || !deliverables.whyChoose.length) {
+    deliverables.whyChoose = deliverables.highlights.slice(0, 4);
+  }
   if (!deliverables.packageContents.length) {
-    deliverables.packageContents = [`1× ${identity.productName}`, "ইউজার ম্যানুয়াল / গাইড"];
+    deliverables.packageContents = [
+      `1 x ${identity.productName}`,
+      request.languageMix === "english" ? "1 x User Manual / Quick Guide" : "1 x ইউজার ম্যানুয়াল / গাইড",
+    ];
   }
   if (!deliverables.howToUse.length) {
-    deliverables.howToUse = [
-      "প্যাকেজ খুলে প্রোডাক্ট ও অ্যাকসেসরিজগুলো ঠিকভাবে আছে কি না চেক করুন।",
-      "ম্যানুয়াল অনুযায়ী প্রয়োজনীয় সেটআপ সম্পন্ন করুন।",
-      "ব্যবহারের আগে চার্জ বা প্রস্তুতি নিশ্চিত করুন, তারপর নিয়মিত ব্যবহার করুন।",
-    ];
+    deliverables.howToUse =
+      request.languageMix === "english"
+        ? [
+            "Unbox carefully and verify the product and included accessories.",
+            "Connect or charge according to the user guide before first operation.",
+            "Adjust settings as needed and store in a clean, dry place after use.",
+          ]
+        : [
+            "প্যাকেজ খুলে প্রোডাক্ট ও অ্যাকসেসরিজগুলো ঠিকভাবে আছে কি না চেক করুন।",
+            "ম্যানুয়াল অনুযায়ী প্রয়োজনীয় সেটআপ বা পাওয়ার সংযোগ সম্পন্ন করুন।",
+            "পছন্দমতো মোড বা সেটিং অ্যাডজাস্ট করে নিয়মিত ব্যবহার করুন।",
+          ];
+  }
+  if (!deliverables.overview) {
+    const firstPara = deliverables.plainText
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .find((p) => p.length > 40);
+    deliverables.overview = firstPara || `${seoTitle} — ${tagline}.`;
+  }
+  if (!deliverables.formattedHtml || (deliverables.formattedHtml.match(/<h3[\s>]/gi) || []).length < 2) {
+    deliverables.formattedHtml = buildFallbackHtml(deliverables, identity, request);
+  }
+  if (!deliverables.plainText) {
+    deliverables.plainText = renderDescriptionLayoutPlainText(
+      deliverables,
+      identity,
+      { brand: request.brand, languageMix: request.languageMix },
+      request.layoutStyle || "editorial-pro"
+    );
   }
 
   return deliverables;
@@ -418,7 +460,7 @@ export function runDeterministicQuality(input: QualityInput): QualityReport {
   push(
     "length",
     "Description length",
-    words >= 150 && words <= 1100 ? "pass" : words >= 90 ? "warn" : "fail",
+    words >= 150 && words <= 1450 ? "pass" : words >= 90 ? "warn" : "fail",
     `${words} words in the plain-text listing.`
   );
 

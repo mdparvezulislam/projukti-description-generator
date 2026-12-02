@@ -5,8 +5,10 @@ import Link from "next/link";
 import {
   ArrowRight,
   BookmarkCheck,
+  Check,
   ChevronDown,
   Globe,
+  LayoutTemplate,
   Link2,
   RotateCcw,
   Settings2,
@@ -15,12 +17,19 @@ import {
 } from "lucide-react";
 import type { GenerationRequest } from "../types";
 import { importProductUrl } from "../lib/api";
-import { CATEGORIES, LANGUAGE_MIXES, LENGTHS, TONES } from "../lib/storage";
+import { getLayoutMeta } from "../lib/layouts";
+import { cx } from "../lib/format";
+import { CATEGORIES, LANGUAGE_MIXES, LAYOUT_STYLES, LENGTHS, TONES } from "../lib/storage";
 import { useStudio } from "./StudioProvider";
 import { ImageUploader, type StudioImage } from "./ImageUploader";
 import { Badge, Button, Field, Select, TextArea, TextInput, Toggle, useToast } from "./ui";
 
 const EXAMPLES = [
+  {
+    label: "Water wave lamp",
+    content:
+      '16 in 1 USB Dynamic Water Pattern Light — Crystal Ocean Wave Projector Lamp. Material: Wood, Acrylic. Size: 5.12"D x 5.12"W x 5.31"H. Power Output: 3W, Voltage: <36V, Power Source: USB. 16 LED light modes with adjustable brightness, Remote control (5 meters range), Ocean wave 3D water ripple projection.\n1 x Dynamic Water Pattern Projector Light\n1 x USB Power Cable\n1 x Remote Control',
+  },
   {
     label: "Smartwatch",
     content:
@@ -195,6 +204,60 @@ export function ProductInputPanel({
           </div>
         </div>
 
+        <fieldset className="space-y-2 border-t-2 border-ink/10 pt-3.5">
+          <legend className="micro-label flex items-center gap-1.5 text-ink">
+            <LayoutTemplate className="h-3.5 w-3.5 text-brand" aria-hidden /> Description design layout
+          </legend>
+          <div className="grid grid-cols-1 gap-1.5 min-[400px]:grid-cols-2">
+            {LAYOUT_STYLES.map((layout, idx) => {
+              const active = draft.layoutStyle === layout.value;
+              const spanFull = idx === LAYOUT_STYLES.length - 1 && LAYOUT_STYLES.length % 2 === 1;
+              const radioId = `layout-style-${layout.value}`;
+              return (
+                <div key={layout.value} className={cx(spanFull && "min-[400px]:col-span-2")}>
+                  <input
+                    id={radioId}
+                    type="radio"
+                    name="layoutStyle"
+                    value={layout.value}
+                    checked={active}
+                    onChange={() => patchDraft({ layoutStyle: layout.value })}
+                    className="peer sr-only"
+                  />
+                  <label
+                    htmlFor={radioId}
+                    className={cx(
+                      "flex min-h-11 cursor-pointer items-center justify-between gap-2 border-2 px-2.5 py-2 transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-1",
+                      active
+                        ? "border-ink bg-ink text-white shadow-[2px_2px_0_0_#c2410c]"
+                        : "border-ink/40 bg-white text-ink hover:border-ink hover:bg-brand-soft/40"
+                    )}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {active && <Check className="h-3.5 w-3.5 flex-shrink-0 text-brand-bright" aria-hidden />}
+                      <span className="truncate text-[11px] font-black uppercase tracking-[0.04em]">
+                        {layout.shortLabel}
+                      </span>
+                    </span>
+                    <span
+                      className={cx(
+                        "flex-shrink-0 border px-1.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider",
+                        active ? "border-brand-bright/60 bg-brand text-white" : "border-ink/25 bg-paper text-muted"
+                      )}
+                    >
+                      {layout.badge}
+                    </span>
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+          <p className="border-l-2 border-brand bg-paper px-2.5 py-1.5 text-[10.5px] font-semibold leading-snug text-ink-soft">
+            <strong className="font-black text-ink">{getLayoutMeta(draft.layoutStyle).label}:</strong>{" "}
+            {getLayoutMeta(draft.layoutStyle).sections.join(" → ")}
+          </p>
+        </fieldset>
+
         <div className="grid grid-cols-2 gap-2.5 border-t-2 border-ink/10 pt-3.5">
           <Field label="Tone" htmlFor="tone-select">
             <Select id="tone-select" value={draft.tone} onChange={(event) => patchDraft({ tone: event.target.value as typeof draft.tone })}>
@@ -253,8 +316,8 @@ export function ProductInputPanel({
           </div>
           {savedDefaults && (
             <p className="text-[10.5px] font-semibold text-muted">
-              Default style saved: {savedDefaults.brand} · {savedDefaults.tone} · {savedDefaults.length} ·{" "}
-              {savedDefaults.languageMix}
+              Default style saved: {savedDefaults.brand} · {getLayoutMeta(savedDefaults.layoutStyle).shortLabel} ·{" "}
+              {savedDefaults.tone} · {savedDefaults.length} · {savedDefaults.languageMix}
             </p>
           )}
         </div>
@@ -364,6 +427,7 @@ export function buildGenerationRequest(
     tone: draft.tone,
     length: draft.length,
     languageMix: draft.languageMix,
+    layoutStyle: draft.layoutStyle,
     keywordsInclude: draft.keywordsInclude.trim() || undefined,
     notes: draft.notes.trim() || undefined,
     deepResearch: draft.deepResearch,

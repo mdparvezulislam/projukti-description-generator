@@ -1,4 +1,5 @@
 import type { Deliverables, GenerationRequestInputs, ProductIdentity, ResearchBrief } from "../../types";
+import { getLayoutMeta } from "../../lib/layouts";
 import { generateJson } from "../gemini";
 import { deliverablesSchema } from "../schemas";
 import { writePrompt } from "../prompts";
@@ -24,7 +25,7 @@ export interface WriteOutput {
 export async function runWrite(input: WriteInput): Promise<WriteOutput> {
   const progress = stageReporter(input.onProgress, "write");
   progress.start(
-    "Writing the bilingual listing…",
+    `Writing the ${getLayoutMeta(input.request.layoutStyle).shortLabel} listing…`,
     `${input.request.length} length · ${input.request.tone} tone · ${input.request.languageMix} language mix`
   );
 
@@ -41,10 +42,10 @@ export async function runWrite(input: WriteInput): Promise<WriteOutput> {
     parts: [{ text: prompt.user }],
     systemInstruction: prompt.system,
     schema: deliverablesSchema,
-    temperature: 0.72,
-    maxOutputTokens: 8192,
-    timeoutMs: 110_000,
-    budgetMs: 135_000,
+    temperature: 0.65,
+    maxOutputTokens: 10240,
+    timeoutMs: 115_000,
+    budgetMs: 140_000,
     signal: input.signal,
   });
 
@@ -53,7 +54,7 @@ export async function runWrite(input: WriteInput): Promise<WriteOutput> {
   const words = deliverables.plainText.split(/\s+/).filter(Boolean).length;
 
   progress.done(
-    `Listing drafted — ${words} words, ${deliverables.specs.length} specs, ${deliverables.faq.length} FAQs`,
+    `Listing drafted — ${words} words, ${deliverables.keyFeatures?.length || 0} key features, ${deliverables.specs.length} specs`,
     `Model ${result.model} · ${result.ms}ms`
   );
 

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type {
   Deliverables,
+  DescriptionLayout,
   GenerationMode,
   GenerationRequest,
   GenerationResult,
@@ -11,6 +12,7 @@ import type {
   ResearchBrief,
   Tone,
 } from "../../types";
+import { getLayoutMeta, isDescriptionLayout } from "../../lib/layouts";
 import { readRuntimeVar } from "../../db/env";
 import { clearAllCachedResults, getCachedResult, setCachedResult } from "../../db/repository";
 import { DEFAULTS, isDemoMode, isQcEnabled, modelOverride } from "../config";
@@ -53,6 +55,9 @@ export function buildRequestInputs(raw: GenerationRequest) {
   const languageMix = MIXES.has(raw.languageMix as LanguageMix)
     ? (raw.languageMix as LanguageMix)
     : DEFAULTS.languageMix;
+  const layoutStyle: DescriptionLayout = isDescriptionLayout(raw.layoutStyle)
+    ? raw.layoutStyle
+    : DEFAULTS.layoutStyle;
 
   const productUrl = asString(raw.productUrl, 2000);
   if (productUrl && !/^https?:\/\//i.test(productUrl)) {
@@ -67,6 +72,7 @@ export function buildRequestInputs(raw: GenerationRequest) {
     tone,
     length,
     languageMix,
+    layoutStyle,
     keywordsInclude: asString(raw.keywordsInclude, 400) || undefined,
     notes: asString(raw.notes, 1500) || undefined,
     deepResearch: raw.deepResearch !== false,
@@ -89,7 +95,7 @@ async function cacheKey(inputs: ReturnType<typeof buildRequestInputs>, image?: {
     modelOverride("qc"),
   ]);
   return hashPayload({
-    v: 4,
+    v: 5,
     inputs,
     imageHash,
     demo,
@@ -270,7 +276,7 @@ export async function runGeneration(options: RunGenerationOptions): Promise<Gene
     const intake = stageReporter(progress, "intake");
     intake.start(
       "Reading product inputs",
-      `${inputs.brand} · ${inputs.tone} tone · ${inputs.languageMix} mix${image ? " · image attached" : ""}`
+      `${inputs.brand} · ${getLayoutMeta(inputs.layoutStyle).shortLabel} · ${inputs.tone} tone · ${inputs.languageMix} mix${image ? " · image attached" : ""}`
     );
 
     let page: ExtractedPage | null = null;

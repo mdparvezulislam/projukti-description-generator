@@ -37,7 +37,7 @@ function cleanSpecs(value: unknown) {
       return label && detail ? { label, value: detail } : null;
     })
     .filter((item): item is { label: string; value: string } => Boolean(item));
-  return uniqueBy(items, (item) => item.label).slice(0, 12);
+  return uniqueBy(items, (item) => item.label).slice(0, 16);
 }
 
 function cleanList(value: unknown, max: number, maxLength: number) {
@@ -86,6 +86,7 @@ export async function runAnalyze(input: AnalyzeInput): Promise<AnalyzeOutput> {
       detectedFrom?: string;
       visualNotes?: string[];
       specs?: Array<{ label?: string; value?: string }>;
+      boxItems?: string[];
       uncertainties?: string[];
       searchQueries?: string[];
     }>({
@@ -93,8 +94,8 @@ export async function runAnalyze(input: AnalyzeInput): Promise<AnalyzeOutput> {
       parts,
       systemInstruction: prompt.system,
       schema: analysisSchema,
-      temperature: 0.2,
-      maxOutputTokens: 2600,
+      temperature: 0.15,
+      maxOutputTokens: 3200,
       timeoutMs: 55_000,
       budgetMs: 80_000,
       signal: input.signal,
@@ -121,6 +122,8 @@ export async function runAnalyze(input: AnalyzeInput): Promise<AnalyzeOutput> {
       );
     }
 
+    const parsedSpecs = cleanSpecs(raw.specs);
+    const parsedBoxItems = cleanList(raw.boxItems, 10, 160);
     const identity: ProductIdentity = {
       productName: cleanText(raw.productName, 160) || hints.productName,
       brand: cleanText(raw.brand, 80) || hints.brand || null,
@@ -129,8 +132,9 @@ export async function runAnalyze(input: AnalyzeInput): Promise<AnalyzeOutput> {
       subcategory: cleanText(raw.subcategory, 80) || null,
       confidence: clamp(Number(raw.confidence ?? 0.6) || 0.6, 0, 1),
       detectedFrom,
-      visualNotes: cleanList(raw.visualNotes, 8, 240),
-      specs: cleanSpecs(raw.specs).length ? cleanSpecs(raw.specs) : hints.specs,
+      visualNotes: cleanList(raw.visualNotes, 10, 240),
+      specs: parsedSpecs.length ? parsedSpecs : hints.specs,
+      boxItems: parsedBoxItems.length ? parsedBoxItems : hints.boxItems,
       uncertainties: cleanList(raw.uncertainties, 6, 200),
       searchQueries: uniqueBy(searchQueries, (query) => query).slice(0, 6),
     };
@@ -166,6 +170,7 @@ export async function runAnalyze(input: AnalyzeInput): Promise<AnalyzeOutput> {
         detectedFrom: input.image ? "image" : "text",
         visualNotes: input.image ? ["Image supplied but analysis ran in degraded mode."] : [],
         specs: hints.specs,
+        boxItems: hints.boxItems,
         uncertainties: ["Product details could not be independently verified."],
         searchQueries: [
           `${hints.productName} specifications`,

@@ -1,14 +1,16 @@
 import type {
   Deliverables,
   FaqItem,
+  FeatureItem,
   GenerationMode,
   GenerationRequestInputs,
   ProductIdentity,
   ResearchBrief,
   SpecItem,
 } from "../../types";
-import { STYLE } from "../lib/html";
-import { escapeHtml, slugify, truncate } from "../lib/text";
+import { renderDescriptionLayoutHtml, renderDescriptionLayoutPlainText } from "../../lib/layouts";
+import { normalizeDescriptionHtml } from "../lib/html";
+import { slugify, truncate } from "../lib/text";
 import { runDeterministicQuality } from "./validate";
 
 const KNOWN_BRANDS = [
@@ -33,8 +35,8 @@ const CATEGORY_HINTS: Array<{ match: RegExp; category: string; nouns: string[] }
   { match: /(router|wifi|network|sim)/i, category: "Networking", nouns: ["নেটওয়ার্কিং ডিভাইস", "গ্যাজেট"] },
 ];
 
-const COLOR_RE = /\b(black|white|blue|red|green|silver|gold|pink|grey|gray|navy|purple|orange|brown)\b/i;
-const MATERIAL_RE = /\b(zinc alloy|stainless steel|aluminium|aluminum|alloy|abs|silicone|leather|mesh|glass|ceramic|fabric|cotton)\b/i;
+const COLOR_RE = /\b(black|white|blue|red|green|silver|gold|pink|grey|gray|navy|purple|orange|brown|multi[- ]?colou?r)\b/i;
+const MATERIAL_RE = /\b(wood|acrylic|crystal|zinc alloy|stainless steel|aluminium|aluminum|alloy|abs|silicone|leather|mesh|glass|ceramic|fabric|cotton|polycarbonate)\b/gi;
 
 export interface ParsedHints {
   productName: string;
@@ -42,6 +44,7 @@ export interface ParsedHints {
   model: string | null;
   category: string;
   specs: SpecItem[];
+  boxItems: string[];
   color: string | null;
   material: string | null;
 }
@@ -86,15 +89,22 @@ export function parseHints(request: GenerationRequestInputs, pageTitle?: string,
     }
   };
 
+  const dimensions =
+    source.match(/(\d+(?:\.\d+)?\s?[″"']?\s?[DWLH]?\s?[x×]\s?\d+(?:\.\d+)?\s?[″"']?\s?[DWLH]?(?:\s?[x×]\s?\d+(?:\.\d+)?\s?[″"']?\s?[DWLH]?)?(?:\s?(?:mm|cm|in|inch|inches))?)/i);
+  if (dimensions) add("Size", dimensions[1].trim());
   const battery = source.match(/(\d{3,5})\s?mAh/i);
   if (battery) add("Battery", `${battery[1]} mAh`);
-  const display = source.match(/(\d(?:\.\d{1,2})?)\s?(?:inch|inches|"|”)/i);
+  const display = !dimensions ? source.match(/(\d(?:\.\d{1,2})?)\s?(?:inch|inches|"|”)/i) : null;
   if (display) add("Display", `${display[1]} inch`);
+  const power = source.match(/\b(\d{1,4}(?:\.\d+)?)\s?w\b/i);
+  if (power) add("Power Output", `${power[1]}W`);
+  const voltage = source.match(/(<\s?\d{1,3}\s?v|\b\d{1,3}(?:-\d{1,3})?\s?v\b)/i);
+  if (voltage) add("Voltage", voltage[1].replace(/\s+/g, "").toUpperCase());
+  if (/\busb(?:\s+powered|\s+power|\s+cable)?\b/i.test(source)) add("Power Source", "USB");
   const bluetooth = source.match(/bluetooth\s?(?:v)?(\d(?:\.\d)?)/i);
   if (bluetooth) add("Connectivity", `Bluetooth ${bluetooth[1]}`);
   else if (/\b5g\b/i.test(source)) add("Connectivity", "5G");
   else if (/\bwi-?fi\b/i.test(source)) add("Connectivity", "Wi-Fi");
-  else if (/type[- ]?c|usb[- ]?c/i.test(source)) add("Port", "USB Type-C");
   const ip = source.match(/\bip[x]?\d{1,2}\b/i);
   if (ip) add("Water resistance", ip[0].toUpperCase());
   if (/type[- ]?c/i.test(source)) add("Charging port", "USB Type-C");
@@ -103,22 +113,46 @@ export function parseHints(request: GenerationRequestInputs, pageTitle?: string,
   if (playtime) add("Playtime", `${playtime[1]} hours`);
   if (/\banc\b|noise cancel/i.test(source)) add("Noise cancellation", "Active noise cancellation (ANC)");
   if (/\bwireless\b/i.test(source)) add("Connection", "Wireless");
-  const modes = source.match(/(\d{1,3})\s?(?:sports?|workout|exercise)\s?modes?/i);
-  if (modes) add("Sports modes", `${modes[1]} modes`);
+  const ledModes = source.match(/(\d{1,3})\s?(?:in\s?1|led|light|lighting|color|colour)\s?(?:light\s?)?modes?/i);
+  if (ledModes) add("Lighting Modes", `${ledModes[1]} LED modes`);
+  const sportsModes = source.match(/(\d{1,3})\s?(?:sports?|workout|exercise)\s?modes?/i);
+  if (sportsModes) add("Sports modes", `${sportsModes[1]} modes`);
+  if (/remote\s*control/i.test(source)) add("Control Method", "Remote control");
+  else if (/touch\s*control/i.test(source)) add("Control Method", "Touch control");
+  const range = source.match(/(\d{1,3})\s?(?:m\b|meters?|metres?)\s*(?:range|remote)?/i);
+  if (range && /remote|range|bluetooth|wireless/i.test(source)) add("Remote Range", `${range[1]} meters`);
+  if (/ocean\s*wave|water\s*(?:wave|ripple|pattern)/i.test(source)) add("Projection Type", "Dynamic 3D ocean wave / water ripple");
   const capacity = source.match(/(\d+(?:\.\d+)?)\s?(l|litre|liter|ml)\b/i);
   if (capacity) add("Capacity", `${capacity[1]} ${capacity[2].toLowerCase()}`);
-  const power = source.match(/(\d{2,4})\s?w\b/i);
-  if (power) add("Power", `${power[1]} W`);
   const warranty = source.match(/(\d+)\s?(day|month|year)s?\s?(warranty|guarantee|replacement)/i);
   if (warranty) add("Warranty", `${warranty[1]} ${warranty[2]} ${warranty[3]}`);
-  const material = source.match(MATERIAL_RE);
-  if (material) add("Material", material[1].replace(/\b\w/g, (char) => char.toUpperCase()));
+
+  const materialMatches = Array.from(
+    new Set(
+      (source.match(MATERIAL_RE) || []).map((item) =>
+        item.toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase())
+      )
+    )
+  );
+  if (materialMatches.length) add("Material", materialMatches.join(", "));
   const color = source.match(COLOR_RE);
   if (color) add("Colour", color[1].replace(/\b\w/g, (char) => char.toUpperCase()));
 
+  const boxItems: string[] = [];
+  const boxRegex = /(?:^|\n)\s*(\d+\s*[x×]\s*[^\n,;]{3,70})/gi;
+  for (const match of source.matchAll(boxRegex)) {
+    const formatted = match[1].trim().replace(/^(\d+)\s*[x×]\s*/i, "$1 x ");
+    if (!boxItems.includes(formatted)) boxItems.push(formatted);
+  }
+  if (!boxItems.length) {
+    boxItems.push(`1 x ${productName}`);
+    if (/usb|type[- ]?c|charging cable/i.test(source)) boxItems.push("1 x USB Power / Charging Cable");
+    if (/remote\s*control/i.test(source)) boxItems.push("1 x Remote Control");
+  }
+
   if (!specs.length) {
     add("Product type", categoryHint);
-    add("Build", "Premium grade materials");
+    add("Build", "Durable everyday construction");
     add("Suitable for", "Daily home & personal use");
     add("Quality check", "Verified before dispatch");
   }
@@ -128,9 +162,10 @@ export function parseHints(request: GenerationRequestInputs, pageTitle?: string,
     brand: brandMatch || null,
     model: modelMatch ? modelMatch[1] : null,
     category: categoryHint,
-    specs: specs.slice(0, 10),
+    specs: specs.slice(0, 14),
+    boxItems: boxItems.slice(0, 8),
     color: color ? color[1] : null,
-    material: material ? material[1] : null,
+    material: materialMatches[0] || null,
   };
 }
 
@@ -149,12 +184,6 @@ const HOW_TO_EN = [
   "Use it regularly and keep it clean between uses.",
 ];
 
-const ASSURANCE_EN = [
-  "Cash on delivery across Bangladesh — pay after the product reaches you.",
-  "Open the parcel and inspect the product in front of the delivery person.",
-  "Our team processes confirmed orders quickly.",
-];
-
 const BENEFIT_POOL = [
   "প্রতিদিনের ব্যবহারে টেকসই পারফরম্যান্স, বারবার বদলানোর ঝামেলা নেই",
   "সহজ সেটআপ — বক্স খুলেই ব্যবহার শুরু করতে পারবেন",
@@ -168,12 +197,6 @@ const HOW_TO = [
   "প্যাকেজ খুলে প্রোডাক্ট ও অ্যাকসেসরিজ চেক করুন।",
   "ম্যানুয়াল অনুযায়ী সেটআপ বা চার্জ সম্পন্ন করুন।",
   "নিয়মিত ব্যবহার করুন; ব্যবহারের পর পরিষ্কার রাখুন।",
-];
-
-const ASSURANCE = [
-  "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি সুবিধা — প্রোডাক্ট হাতে পেয়ে টাকা পরিশোধ করুন।",
-  "ডেলিভারির সময় প্যাকেজ খুলে প্রোডাক্ট যাচাই করে নেওয়ার সুযোগ।",
-  "অর্ডার কনফার্ম করার পর আমাদের টিম দ্রুত প্রসেসিং শুরু করে।",
 ];
 
 export interface DemoInput {
@@ -237,6 +260,7 @@ export function buildDemoBundle(input: DemoInput): DemoBundle {
     detectedFrom,
     visualNotes,
     specs: hints.specs,
+    boxItems: hints.boxItems,
     uncertainties: ["Seller warranty policy was not confirmed in the notes."],
     searchQueries,
   };
@@ -283,6 +307,7 @@ export function buildDemoBundle(input: DemoInput): DemoBundle {
     })),
     priceHintBDT: page?.price || null,
     commonSpecs: hints.specs,
+    verifiedBoxContents: hints.boxItems,
     buyerQuestions: [
       "ডেলিভারি চার্জ কত এবং কতদিনে পৌঁছাবে?",
       "প্রোডাক্ট কি ওয়ারেন্টিসহ আসে?",
@@ -295,10 +320,11 @@ export function buildDemoBundle(input: DemoInput): DemoBundle {
     researchedAt: new Date().toISOString(),
   };
 
+  const layout = request.layoutStyle || "editorial-pro";
   const isEnglishOnly = request.languageMix === "english";
   const isHalfMix = request.languageMix === "50-50";
   const specs = hints.specs;
-  const benefitCount = request.length === "concise" ? 3 : request.length === "detailed" ? 6 : 4;
+  const benefitCount = request.length === "concise" ? 4 : request.length === "detailed" ? 6 : 5;
 
   const benefitLines = (isEnglishOnly
     ? BENEFIT_POOL_EN.slice(0, benefitCount).map((line) => ({ title: line.split(" — ")[0].trim(), body: line }))
@@ -309,106 +335,68 @@ export function buildDemoBundle(input: DemoInput): DemoBundle {
             : [{ title: BENEFIT_POOL_EN[index].split(" — ")[0].trim(), body: BENEFIT_POOL_EN[index] }]
         )
       : BENEFIT_POOL.slice(0, benefitCount).map((line) => ({ title: line.split("—")[0].trim(), body: line }))
-  ).slice(0, benefitCount + 2);
-
-  const specTableRows = specs
-    .map(
-      (spec) =>
-        `<tr><td style="${STYLE.td}">${escapeHtml(spec.label)}</td><td style="${STYLE.td}">${escapeHtml(spec.value)}</td></tr>`
-    )
-    .join("\n");
+  ).slice(0, benefitCount + 1);
 
   const seoTitle = truncate(
-    `${name}${model} — ${hints.brand ? `${hints.brand} ` : ""}${category}${isEnglishOnly ? "" : " | Bangladesh Price"}`,
+    layout === "editorial-pro"
+      ? `${name}${model} Price in Bangladesh`
+      : `${name}${model} — ${hints.brand ? `${hints.brand} ` : ""}${category}${isEnglishOnly ? "" : " | Bangladesh"}`,
     68
   );
   const tagline = isEnglishOnly
-    ? `Premium ${category.toLowerCase()} with verified quality and nationwide delivery`
-    : `প্রিমিয়াম কোয়ালিটি ${categoryNoun} — সারা বাংলাদেশে ক্যাশ অন ডেলিভারি`;
+    ? `Thoughtfully engineered ${category.toLowerCase()} with verified specifications and nationwide delivery`
+    : `যাচাইকৃত স্পেসিফিকেশন ও প্রিমিয়াম কোয়ালিটির ${categoryNoun} — সারা বাংলাদেশে ক্যাশ অন ডেলিভারি`;
   const shortTitle = truncate(`${name}${model}`, 44);
   const slug = slugify(`${name}${model} ${category}`, "product");
   const metaTitle = truncate(seoTitle, 60);
   const metaDescription = truncate(
     isEnglishOnly
-      ? `${name}${model} — ${category} from ${brand}. Check specs, what's in the box and order with cash on delivery across Bangladesh.`
-      : `${name}${model} — ${brand} থেকে ${categoryNoun}। স্পেসিফিকেশন, বক্স কনটেন্ট দেখে নিন, সারা বাংলাদেশে ক্যাশ অন ডেলিভারিতে অর্ডার করুন।`,
+      ? `${name}${model} — ${category} from ${brand}. View real specifications, key features & packaging content with cash on delivery across Bangladesh.`
+      : `${name}${model} — ${brand} থেকে ${categoryNoun}। মূল বৈশিষ্ট্য, স্পেসিফিকেশন ও প্যাকেজিং দেখে সারা বাংলাদেশে ক্যাশ অন ডেলিভারিতে অর্ডার করুন।`,
     158
   );
 
-  const intro = isEnglishOnly
-    ? `Looking for a dependable ${category.toLowerCase()} in Bangladesh? The ${name}${model} is built for everyday use — solid build quality, a practical design and honest pricing from ${brand}.`
-    : `আপনি কি ভালো কোয়ালিটির ${categoryNoun} খুঁজছেন? ${brand} নিয়ে এলো <strong>${escapeHtml(name)}${escapeHtml(model)}</strong> — প্রতিদিনের ব্যবহারের জন্য টেকসই বিল্ড, ব্যবহারবান্ধব ডিজাইন এবং বাজেটের মধ্যে সেরা ভ্যালু।`;
-  const introParagraph = isEnglishOnly
-    ? intro
-    : `${intro} আমাদের কাছে পাবেন যাচাই করা প্রোডাক্ট, দ্রুত ডেলিভারি ও ক্যাশ অন ডেলিভারি সুবিধা।`;
+  const overview = isEnglishOnly
+    ? `Elevate your everyday experience with the ${name}${model}. Designed for dependable ${category.toLowerCase()} performance, it combines practical usability, clean aesthetics, and verified specifications curated by ${brand}.`
+    : `প্রতিদিনের ব্যবহারকে আরও সহজ ও আরামদায়ক করতে ${brand} নিয়ে এলো ${name}${model}। আধুনিক ডিজাইন, নির্ভরযোগ্য বিল্ড কোয়ালিটি এবং যাচাইকৃত স্পেসিফিকেশনের সমন্বয়ে এই ${categoryNoun} বাসা, কর্মক্ষেত্র কিংবা উপহারের জন্য চমৎকার একটি পছন্দ।`;
 
-  const bulletsHtml = benefitLines
-    .map((line) => `<li style="${STYLE.li}"><strong>${escapeHtml(line.title)}:</strong> ${escapeHtml(line.body)}</li>`)
-    .join("\n");
+  const keyFeatures: FeatureItem[] = specs.slice(0, 4).map((spec) => ({
+    title: spec.label,
+    detail: isEnglishOnly
+      ? `Equipped with verified ${spec.label.toLowerCase()} (${spec.value}), delivering consistent everyday performance and practical convenience right out of the box.`
+      : `এতে রয়েছে যাচাইকৃত ${spec.label} (${spec.value}), যা প্রতিদিনের ব্যবহারে নির্ভরযোগ্য পারফরম্যান্স ও দীর্ঘস্থায়ী সুবিধা নিশ্চিত করে।`,
+  }));
+  benefitLines.slice(0, Math.max(2, 6 - keyFeatures.length)).forEach((line) => {
+    keyFeatures.push({ title: line.title, detail: line.body });
+  });
 
-  const assuranceLines = isEnglishOnly ? ASSURANCE_EN : ASSURANCE;
+  const whyChoose = isEnglishOnly
+    ? [
+        `Combines practical ${category.toLowerCase()} functionality and clean aesthetics in one dependable design`,
+        "Simple, user-friendly operation suitable for everyday home, desk, or personal use",
+        "Thoughtful gift option for birthdays, holidays, and special occasions",
+        `Inspected before dispatch by ${brand} with cash on delivery across Bangladesh`,
+      ]
+    : [
+        "কার্যকারিতা ও আধুনিক নান্দনিক ডিজাইনের চমৎকার সমন্বয়",
+        "সহজ সেটআপ ও ঝামেলামুক্ত ব্যবহার — প্রতিদিনের কাজের জন্য উপযোগী",
+        "প্রিয়জন বা পরিবারের জন্য জন্মদিন ও বিশেষ উপলক্ষে চমৎকার উপহার",
+        `${brand} থেকে কোয়ালিটি যাচাইকৃত ডেলিভারি এবং সারা বাংলাদেশে ক্যাশ অন ডেলিভারি সুবিধা`,
+      ];
+
   const howToLines = isEnglishOnly ? HOW_TO_EN : HOW_TO;
-  const packageLines = [
-    `1× ${name}${model}`,
-    isEnglishOnly ? "User manual / quick guide" : "ইউজার ম্যানুয়াল / কুইক গাইড",
-    isEnglishOnly ? "Retail packaging" : "রিটেইল প্যাকেজিং",
-  ];
-
-  const html = `<h2 style="${STYLE.h2}">${escapeHtml(seoTitle)}</h2>
-<p style="${STYLE.p}">${introParagraph}</p>
-<h3 style="${STYLE.h3}">🔥 কেন এই প্রোডাক্টটি নেবেন? (Why Buy This Product?)</h3>
-<ul style="${STYLE.ul}">
-${bulletsHtml}
-</ul>
-<h3 style="${STYLE.h3}">⚙️ স্পেসিফিকেশন (Specifications)</h3>
-<table style="${STYLE.table}"><tbody>
-<tr><th style="${STYLE.th}">Feature</th><th style="${STYLE.th}">Details</th></tr>
-<tr><td style="${STYLE.td}">Product</td><td style="${STYLE.td}">${escapeHtml(name)}${escapeHtml(model)}</td></tr>
-<tr><td style="${STYLE.td}">Category</td><td style="${STYLE.td}">${escapeHtml(category)}</td></tr>
-${specTableRows}
-</tbody></table>
-<h3 style="${STYLE.h3}">📦 প্যাকেজে যা যা পাবেন (What's in the Box)</h3>
-<ul style="${STYLE.ul}">
-${packageLines.map((line) => `<li style="${STYLE.li}">${escapeHtml(line)}</li>`).join("\n")}
-</ul>
-<h3 style="${STYLE.h3}">📖 যেভাবে ব্যবহার করবেন (How to Use)</h3>
-<ol style="${STYLE.ol}">
-${howToLines.map((line) => `<li style="${STYLE.li}">${escapeHtml(line)}</li>`).join("\n")}
-</ol>
-<h3 style="${STYLE.h3}">✅ কেন ${escapeHtml(brand)} থেকে নেবেন? (Why Buy From Us)</h3>
-<p style="${STYLE.p}">${assuranceLines.map((line) => escapeHtml(line)).join("<br/>")}</p>
-<p style="${STYLE.p}">${isEnglishOnly ? `Tap “Buy Now” or message our inbox — the team confirms your order quickly.` : `অর্ডার করতে "Buy Now" বাটনে ক্লিক করুন অথবা আমাদের ইনবক্সে মেসেজ দিন — আমাদের টিম দ্রুত আপনার অর্ডারটি কনফার্ম করবে।`}</p>`;
-
-  const plainText = [
-    `✨ ${seoTitle}`,
-    tagline,
-    "",
-    introParagraph.replace(/<[^>]+>/g, ""),
-    "",
-    "🔥 কেন এই প্রোডাক্টটি নেবেন?",
-    ...benefitLines.map((line) => `• ${line.title}: ${line.body}`),
-    "",
-    "⚙️ স্পেসিফিকেশন",
-    `• Product: ${name}${model}`,
-    `• Category: ${category}`,
-    ...specs.map((spec) => `• ${spec.label}: ${spec.value}`),
-    "",
-    "📦 প্যাকেজে যা যা পাবেন",
-    ...packageLines.map((line) => `• ${line}`),
-    "",
-    "📖 যেভাবে ব্যবহার করবেন",
-    ...howToLines.map((line, index) => `${index + 1}. ${line}`),
-    "",
-    ...assuranceLines,
-    "",
-    `অর্ডার করতে মেসেজ দিন — ${brand}`,
-  ].join("\n");
+  const packageLines = hints.boxItems.length
+    ? hints.boxItems
+    : [
+        `1 x ${name}${model}`,
+        isEnglishOnly ? "1 x User Manual / Quick Guide" : "1 x ইউজার ম্যানুয়াল / কুইক গাইড",
+      ];
 
   const highlights = [
     `${specs[0]?.label || "Quality"}: ${specs[0]?.value || "Verified"}`,
-    "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি",
-    "যাচাই করা কোয়ালিটি",
-    "দ্রুত অর্ডার প্রসেসিং",
+    isEnglishOnly ? "Cash on delivery in BD" : "সারা বাংলাদেশে ক্যাশ অন ডেলিভারি",
+    isEnglishOnly ? "Verified specifications" : "যাচাই করা স্পেসিফিকেশন",
+    isEnglishOnly ? "Doorstep parcel check" : "পার্চেজ ও ডেলিভারি চেক সুবিধা",
   ].slice(0, 4);
 
   const bullets = benefitLines.map((line) => line.body);
@@ -472,13 +460,14 @@ ${howToLines.map((line) => `<li style="${STYLE.li}">${escapeHtml(line)}</li>`).j
         whatsapp: `আসসালামু আলাইকুম! 🙌\n${name}${model} সম্পর্কে জানতে চাচ্ছেন?\n✅ ${highlights.slice(0, 3).join("\n✅ ")}\n\nদাম জানতে ও অর্ডার করতে মেসেজ করুন।`,
       };
 
-  const deliverables: Deliverables = {
+  const baseDeliverables: Deliverables = {
     seoTitle,
     shortTitle,
     slug,
     metaTitle,
     metaDescription,
     tagline,
+    overview,
     focusKeywords: keywordBase.slice(0, 6),
     tags: Array.from(
       new Set([
@@ -491,15 +480,38 @@ ${howToLines.map((line) => `<li style="${STYLE.li}">${escapeHtml(line)}</li>`).j
       ])
     ).slice(0, 10),
     highlights,
+    keyFeatures,
     bullets,
-    formattedHtml: html,
-    plainText,
+    whyChoose,
+    formattedHtml: "",
+    plainText: "",
     specs,
     packageContents: packageLines,
     howToUse: howToLines,
     faq,
     imageAltText: `${name}${model} — ${category} available at ${brand}`,
     social,
+  };
+
+  const html = normalizeDescriptionHtml(
+    renderDescriptionLayoutHtml(
+      baseDeliverables,
+      identity,
+      { brand, languageMix: request.languageMix },
+      layout
+    )
+  );
+  const plainText = renderDescriptionLayoutPlainText(
+    baseDeliverables,
+    identity,
+    { brand, languageMix: request.languageMix },
+    layout
+  );
+
+  const deliverables: Deliverables = {
+    ...baseDeliverables,
+    formattedHtml: html,
+    plainText,
   };
 
   const quality = runDeterministicQuality({

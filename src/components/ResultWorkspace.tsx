@@ -23,6 +23,7 @@ import {
   Wand2,
 } from "lucide-react";
 import type { GenerationResult } from "../types";
+import { getLayoutMeta } from "../lib/layouts";
 import { copyToClipboard, copyText } from "../lib/clipboard";
 import {
   downloadText,
@@ -54,6 +55,11 @@ import {
 } from "./panels";
 
 const REFINE_PRESETS: Array<{ label: string; instruction: string }> = [
+  {
+    label: "Deeper Key Features",
+    instruction:
+      "Expand the Key Features section so every feature has a crisp bold title and two factual, benefit-rich sentences grounded strictly in verified product specs.",
+  },
   { label: "More persuasive", instruction: "Make the copy more persuasive and benefit-driven without changing any facts. Keep the same HTML structure." },
   { label: "Shorter + punchier", instruction: "Make it noticeably shorter and punchier: trim filler, keep every required section and the SEO fields valid." },
   { label: "Add offer urgency", instruction: "Add an honest limited-stock / order-now urgency angle in the CTA and hooks without inventing discounts or deadlines." },
@@ -170,6 +176,7 @@ export function ResultWorkspace({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge tone="brand">{result.input.brand}</Badge>
+              <Badge tone="ink">{getLayoutMeta(result.input.layoutStyle).shortLabel}</Badge>
               <Badge tone="outline">{identity.category}</Badge>
               {identity.model && <Badge tone="neutral">Model {identity.model}</Badge>}
               {identity.brand && <Badge tone="neutral">{identity.brand}</Badge>}

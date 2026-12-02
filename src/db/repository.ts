@@ -419,8 +419,18 @@ export async function updateLibraryItem(
     d.metaTitle = replaceBrand(d.metaTitle, oldBrands, newBrand);
     d.metaDescription = replaceBrand(d.metaDescription, oldBrands, newBrand);
     d.tagline = replaceBrand(d.tagline, oldBrands, newBrand);
+    if (d.overview) d.overview = replaceBrand(d.overview, oldBrands, newBrand);
     d.highlights = d.highlights.map((value) => replaceBrand(value, oldBrands, newBrand));
+    if (d.keyFeatures) {
+      d.keyFeatures = d.keyFeatures.map((item) => ({
+        title: replaceBrand(item.title, oldBrands, newBrand),
+        detail: replaceBrand(item.detail, oldBrands, newBrand),
+      }));
+    }
     d.bullets = d.bullets.map((value) => replaceBrand(value, oldBrands, newBrand));
+    if (d.whyChoose) {
+      d.whyChoose = d.whyChoose.map((value) => replaceBrand(value, oldBrands, newBrand));
+    }
     d.packageContents = d.packageContents.map((value) => replaceBrand(value, oldBrands, newBrand));
     d.howToUse = d.howToUse.map((value) => replaceBrand(value, oldBrands, newBrand));
     d.tags = d.tags.map((value) => replaceBrand(value, oldBrands, newBrand));

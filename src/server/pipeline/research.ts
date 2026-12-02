@@ -78,7 +78,7 @@ function normalizeSpecs(value: unknown): SpecItem[] {
     const detail = cleanText((raw as { value?: unknown }).value, 220);
     if (label && detail) items.push({ label, value: detail });
   }
-  return uniqueBy(items, (item) => item.label).slice(0, 16);
+  return uniqueBy(items, (item) => item.label).slice(0, 20);
 }
 
 function normalizePrice(value: unknown): string | null {
@@ -107,6 +107,7 @@ async function mapLimit<T, R>(items: T[], limit: number, worker: (item: T, index
 interface DeepReadResult {
   facts: string[];
   specs: SpecItem[];
+  boxContents: string[];
   priceNotes: string[];
   buyerQuestions: string[];
   warnings: string[];
@@ -159,8 +160,8 @@ async function deepReadSources(
       parts: [{ text: prompt.user }],
       systemInstruction: prompt.system,
       schema: deepReadSchema,
-      temperature: 0.15,
-      maxOutputTokens: 3000,
+      temperature: 0.1,
+      maxOutputTokens: 4000,
       timeoutMs: 45_000,
       budgetMs: 55_000,
       signal,
@@ -168,13 +169,15 @@ async function deepReadSources(
     const data = extractJson<{
       facts?: unknown;
       specs?: unknown;
+      boxContents?: unknown;
       priceNotes?: unknown;
       buyerQuestions?: unknown;
       warnings?: unknown;
     }>(response.text);
     return {
-      facts: asStringArray(data.facts, 12, 300),
+      facts: asStringArray(data.facts, 16, 320),
       specs: normalizeSpecs(data.specs),
+      boxContents: asStringArray(data.boxContents, 10, 180),
       priceNotes: asStringArray(data.priceNotes, 5, 200),
       buyerQuestions: asStringArray(data.buyerQuestions, 6, 240),
       warnings: asStringArray(data.warnings, 6, 240),
@@ -195,6 +198,7 @@ async function deepReadSources(
     return {
       facts: [],
       specs: [],
+      boxContents: [],
       priceNotes: [],
       buyerQuestions: [],
       warnings: [],
@@ -276,6 +280,7 @@ export async function runResearch(input: ResearchInput): Promise<ResearchOutput>
         keywords: normalizeKeywords(null, [input.identity.productName, ...queryList.slice(0, 4)]),
         priceHintBDT: null,
         commonSpecs: [],
+        verifiedBoxContents: [],
         buyerQuestions: [],
         claimsToAvoid: [],
         verifiedFacts: [],
@@ -312,9 +317,10 @@ export async function runResearch(input: ResearchInput): Promise<ResearchOutput>
     keywords: normalizeKeywords(parsed?.keywords, [input.identity.productName, ...queryList.slice(0, 4)]),
     priceHintBDT: normalizePrice(parsed?.priceHintBDT),
     commonSpecs: normalizeSpecs(parsed?.commonSpecs),
+    verifiedBoxContents: asStringArray(parsed?.verifiedBoxContents, 10, 180),
     buyerQuestions: asStringArray(parsed?.buyerQuestions, 8, 240),
     claimsToAvoid: asStringArray(parsed?.claimsToAvoid, 8, 240),
-    verifiedFacts: asStringArray(parsed?.verifiedFacts, 12, 300),
+    verifiedFacts: asStringArray(parsed?.verifiedFacts, 16, 320),
     groundingUsed: call.groundingUsed,
     researchedAt: new Date().toISOString(),
   };
@@ -339,8 +345,12 @@ export async function runResearch(input: ResearchInput): Promise<ResearchOutput>
       deepReadMs = deep.ms;
       deepReadTokens = deep.tokens;
       research.deepReadCount = deep.pagesRead;
-      research.commonSpecs = uniqueBy([...research.commonSpecs, ...deep.specs], (spec) => spec.label).slice(0, 16);
-      research.verifiedFacts = uniqueBy([...research.verifiedFacts, ...deep.facts], (fact) => fact).slice(0, 16);
+      research.commonSpecs = uniqueBy([...research.commonSpecs, ...deep.specs], (spec) => spec.label).slice(0, 20);
+      research.verifiedBoxContents = uniqueBy(
+        [...(research.verifiedBoxContents || []), ...deep.boxContents],
+        (item) => item
+      ).slice(0, 10);
+      research.verifiedFacts = uniqueBy([...research.verifiedFacts, ...deep.facts], (fact) => fact).slice(0, 20);
       research.buyerQuestions = uniqueBy([...research.buyerQuestions, ...deep.buyerQuestions], (question) => question).slice(0, 10);
       research.claimsToAvoid = uniqueBy([...research.claimsToAvoid, ...deep.warnings], (claim) => claim).slice(0, 10);
       if (deep.priceNotes.length) {

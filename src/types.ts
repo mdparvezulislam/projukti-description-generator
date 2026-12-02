@@ -6,6 +6,12 @@
 export type Tone = "persuasive" | "professional" | "friendly" | "luxury" | "urgency";
 export type LengthMode = "concise" | "standard" | "detailed";
 export type LanguageMix = "60-40" | "70-30" | "50-50" | "bangla" | "english";
+export type DescriptionLayout =
+  | "editorial-pro"
+  | "classic-bilingual"
+  | "spec-datasheet"
+  | "story-landing"
+  | "minimal-clean";
 export type GenerationMode = "live" | "demo" | "fallback";
 export type StageId =
   | "intake"
@@ -22,6 +28,11 @@ export type TaskKind = "analyze" | "research" | "write" | "qc" | "refine";
 export interface SpecItem {
   label: string;
   value: string;
+}
+
+export interface FeatureItem {
+  title: string;
+  detail: string;
 }
 
 export interface FaqItem {
@@ -54,6 +65,7 @@ export interface ProductIdentity {
   detectedFrom: "image" | "text" | "both" | "url";
   visualNotes: string[];
   specs: SpecItem[];
+  boxItems?: string[];
   uncertainties: string[];
   searchQueries: string[];
 }
@@ -69,6 +81,7 @@ export interface ResearchBrief {
   keywords: KeywordIdea[];
   priceHintBDT: string | null;
   commonSpecs: SpecItem[];
+  verifiedBoxContents?: string[];
   buyerQuestions: string[];
   claimsToAvoid: string[];
   verifiedFacts: string[];
@@ -83,10 +96,13 @@ export interface Deliverables {
   metaTitle: string;
   metaDescription: string;
   tagline: string;
+  overview?: string;
   focusKeywords: string[];
   tags: string[];
   highlights: string[];
+  keyFeatures?: FeatureItem[];
   bullets: string[];
+  whyChoose?: string[];
   formattedHtml: string;
   plainText: string;
   specs: SpecItem[];
@@ -145,6 +161,7 @@ export interface GenerationRequestInputs {
   tone: Tone;
   length: LengthMode;
   languageMix: LanguageMix;
+  layoutStyle?: DescriptionLayout;
   keywordsInclude?: string;
   notes?: string;
   deepResearch: boolean;
@@ -170,6 +187,7 @@ export interface GenerationRequest {
   tone?: Tone;
   length?: LengthMode;
   languageMix?: LanguageMix;
+  layoutStyle?: DescriptionLayout;
   keywordsInclude?: string;
   notes?: string;
   deepResearch?: boolean;
@@ -244,6 +262,7 @@ export interface AppConfig {
     tone: Tone;
     length: LengthMode;
     languageMix: LanguageMix;
+    layoutStyle: DescriptionLayout;
     deepResearch: boolean;
   };
   features: {
