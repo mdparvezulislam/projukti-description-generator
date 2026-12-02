@@ -1,4 +1,5 @@
 import type { GenerationResult } from "../types";
+import { getLayoutMeta } from "./layouts";
 
 export function safeFilename(value: string, fallback = "product-listing"): string {
   const base = value
@@ -52,18 +53,30 @@ export function resultToMarkdown(result: GenerationResult): string {
   if (d.tagline) lines.push(`> ${d.tagline}`, "");
   lines.push(`**Brand:** ${result.input.brand}  `);
   lines.push(`**Category:** ${result.identity.category}  `);
+  lines.push(`**Layout:** ${getLayoutMeta(result.input.layoutStyle).label}  `);
   lines.push(`**Language mix:** ${result.quality.languageRatio.bangla}% Bangla / ${result.quality.languageRatio.english}% English  `);
   lines.push(`**Quality score:** ${result.quality.score}/100`, "");
+  if (d.overview) {
+    lines.push("## Overview", d.overview, "");
+  }
   lines.push("## Highlights");
   d.highlights.forEach((highlight) => lines.push(`- ${highlight}`));
-  lines.push("", "## Benefits");
-  d.bullets.forEach((bullet) => lines.push(`- ${bullet}`));
-  lines.push("", "## Specifications");
-  lines.push("| Feature | Details |", "| --- | --- |");
+  if (d.keyFeatures && d.keyFeatures.length) {
+    lines.push("", "## Key Features");
+    d.keyFeatures.forEach((feature) => lines.push(`- **${feature.title}:** ${feature.detail}`));
+  }
+  lines.push("", `## Specifications of ${result.identity.productName}`);
+  lines.push("| Specification | Details |", "| --- | --- |");
   d.specs.forEach((spec) => lines.push(`| ${spec.label} | ${spec.value} |`));
-  lines.push("", "## What's in the box");
+  lines.push("", "## Benefits & Usability");
+  d.bullets.forEach((bullet) => lines.push(`- ${bullet}`));
+  if (d.whyChoose && d.whyChoose.length) {
+    lines.push("", "## Why Choose This Product");
+    d.whyChoose.forEach((reason) => lines.push(`- ${reason}`));
+  }
+  lines.push("", "## Packaging Content");
   d.packageContents.forEach((item) => lines.push(`- ${item}`));
-  lines.push("", "## How to use");
+  lines.push("", "## How to Use");
   d.howToUse.forEach((step, index) => lines.push(`${index + 1}. ${step}`));
   if (d.faq.length) {
     lines.push("", "## FAQ");
@@ -95,16 +108,20 @@ export function resultToCsv(result: GenerationResult): string {
     "product",
     "brand",
     "category",
+    "layout_style",
     "seo_title",
     "short_title",
     "slug",
     "meta_title",
     "meta_description",
     "tagline",
+    "overview",
     "focus_keywords",
     "tags",
     "highlights",
-    "bullets",
+    "key_features",
+    "benefits_usability",
+    "why_choose",
     "specs",
     "package_contents",
     "how_to_use",
@@ -125,16 +142,20 @@ export function resultToCsv(result: GenerationResult): string {
     result.identity.productName,
     result.input.brand,
     result.identity.category,
+    result.input.layoutStyle || "editorial-pro",
     d.seoTitle,
     d.shortTitle,
     d.slug,
     d.metaTitle,
     d.metaDescription,
     d.tagline,
+    d.overview || "",
     d.focusKeywords.join(", "),
     d.tags.join(", "),
     d.highlights.join(" | "),
+    (d.keyFeatures || []).map((f) => `${f.title}: ${f.detail}`).join(" | "),
     d.bullets.join(" | "),
+    (d.whyChoose || []).join(" | "),
     d.specs.map((spec) => `${spec.label}: ${spec.value}`).join(" | "),
     d.packageContents.join(" | "),
     d.howToUse.join(" | "),

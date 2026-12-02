@@ -27,7 +27,7 @@ import { GenerationProgress, type StageEvent } from "./GenerationProgress";
 import { ResultWorkspace } from "./ResultWorkspace";
 
 const SAMPLE_CONTENT =
-  "T800 Ultra Smartwatch with Bluetooth Call, 1.99 inch HD Display, Wireless Charging, Zinc Alloy Body, 500mAh Battery, IP67 Water Resistance, Multiple Sports Modes, Black Strap";
+  '16 in 1 USB Dynamic Water Pattern Light — Crystal Ocean Wave Projector Lamp. Material: Wood, Acrylic. Size: 5.12"D x 5.12"W x 5.31"H. Power Output: 3W, Voltage: <36V, Power Source: USB. 16 LED light modes with adjustable brightness, Remote control (5 meters range), Ocean wave 3D water ripple projection.\n1 x Dynamic Water Pattern Projector Light\n1 x USB Power Cable\n1 x Remote Control';
 
 export function GeneratorView() {
   const { config, draft, patchDraft, image, setImage, result, setResult, library, savedIds, refreshAll } = useStudio();
@@ -305,12 +305,12 @@ function IdleStudio({
         </div>
         <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {[
-            "Long-form description (HTML + plain text)",
-            "SEO title, meta description, slug, tags",
-            "Specs table, package contents, how to use",
-            "FAQs, image alt text, social captions",
-            "Research sources with clickable citations",
-            "Quality score + fact-safety report",
+            "5 description layouts (BD Marketplace Pro, Classic, Tech Matrix, Landing, Boutique)",
+            "100% Google-verified specifications, dimensions, materials & box contents",
+            "Deep Key Features, Benefits & Usability, Why Choose & Packaging Content",
+            "SEO title, meta description, URL slug, focus keywords & commerce tags",
+            "Buyer FAQs, image alt text, Facebook / Instagram / WhatsApp captions",
+            "Live layout switcher + deterministic & AI fact-safety quality report",
           ].map((item) => (
             <li key={item} className="flex items-start gap-1.5 text-[11.5px] font-semibold leading-snug text-ink">
               <Check className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-success" aria-hidden />

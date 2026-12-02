@@ -178,11 +178,13 @@ test("live pipeline produces a complete bilingual result from mocked Gemini", as
       productContent: "T800 Ultra Smartwatch with Bluetooth call and 500mAh battery",
       category: "Gadgets & Electronics",
       brand: "NN Enterprise",
+      layoutStyle: "editorial-pro",
       deepResearch: false,
     },
   });
 
   assert.equal(result.meta.mode, "live");
+  assert.equal(result.input.layoutStyle, "editorial-pro");
   assert.equal(result.identity.productName, "T800 Ultra Smartwatch");
   assert.equal(result.identity.model, "T800");
   assert.ok(result.meta.models.analyze);

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { GenerationRequestInputs, ProductIdentity, ResearchBrief } from "../../types";
+import { LAYOUT_OPTIONS, renderDescriptionLayoutHtml, renderDescriptionLayoutPlainText } from "../../lib/layouts";
+import { buildDemoBundle, parseHints } from "./demo";
 import { normalizeDeliverables, runDeterministicQuality } from "./validate";
 import { normalizeDescriptionHtml, containsInlineStyles, STYLE } from "../lib/html";
 
@@ -185,4 +187,62 @@ test("runDeterministicQuality flags absolute claims unless allowed", () => {
     allowAbsoluteClaims: true,
   });
   assert.equal(allowed.checks.find((check) => check.id === "compliance")?.status, "pass");
+});
+
+test("all 5 description layouts render valid inline-styled HTML and pass deterministic checks", () => {
+  const base = normalizeDeliverables(goodDeliverables(), identity, request, research);
+  for (const option of LAYOUT_OPTIONS) {
+    const html = normalizeDescriptionHtml(
+      renderDescriptionLayoutHtml(base, identity, { brand: request.brand, languageMix: "60-40" }, option.value)
+    );
+    const plain = renderDescriptionLayoutPlainText(
+      base,
+      identity,
+      { brand: request.brand, languageMix: "60-40" },
+      option.value
+    );
+    assert.ok(containsInlineStyles(html), `${option.value} must have inline styles`);
+    assert.match(html, /<h2[\s>]/i);
+    assert.ok((html.match(/<h3[\s>]/gi) || []).length >= 4, `${option.value} must have >=4 h3 sections`);
+    const quality = runDeterministicQuality({
+      deliverables: { ...base, formattedHtml: html, plainText: plain },
+      identity,
+      research,
+      request: { ...request, layoutStyle: option.value },
+    });
+    const fails = quality.checks.filter((c) => c.status === "fail");
+    assert.deepEqual(fails, [], `${option.value} had failures: ${JSON.stringify(fails)}`);
+    assert.ok(quality.score >= 85, `${option.value} score was ${quality.score}`);
+  }
+});
+
+test("parseHints and editorial-pro bundle extract real specs and box items for 16 in 1 Water Pattern Light", () => {
+  const waterInput: GenerationRequestInputs = {
+    productContent:
+      '16 in 1 USB Dynamic Water Pattern Light — Crystal Ocean Wave Projector Lamp. Material: Wood, Acrylic. Size: 5.12"D x 5.12"W x 5.31"H. Power Output: 3W. Voltage: <36V. Power Source: USB. 16 LED light modes with adjustable brightness. Control Method: Remote control. Remote Range: 5 meters.\n1 x Galaxy Projector Light\n1 x USB Power Cable\n1 x Remote Control (built-in battery)',
+    brand: "Projukti",
+    tone: "professional",
+    length: "detailed",
+    languageMix: "english",
+    layoutStyle: "editorial-pro",
+    deepResearch: true,
+  };
+  const hints = parseHints(waterInput);
+  const specLabels = hints.specs.map((s) => s.label);
+  assert.ok(specLabels.includes("Material"));
+  assert.ok(specLabels.includes("Size"));
+  assert.ok(specLabels.includes("Power Output"));
+  assert.ok(specLabels.includes("Voltage"));
+  assert.ok(specLabels.includes("Power Source"));
+  assert.ok(specLabels.includes("Control Method"));
+  assert.equal(hints.boxItems.length, 3);
+
+  const bundle = buildDemoBundle({ request: waterInput, mode: "demo", hasImage: false });
+  assert.match(bundle.deliverables.formattedHtml, /Key Features:/);
+  assert.match(bundle.deliverables.formattedHtml, /Specifications of/);
+  assert.match(bundle.deliverables.formattedHtml, /Benefits &amp; Usability:/);
+  assert.match(bundle.deliverables.formattedHtml, /Why Choose This Product:/);
+  assert.match(bundle.deliverables.formattedHtml, /Packaging Content:/);
+  assert.ok((bundle.deliverables.keyFeatures?.length || 0) >= 5);
+  assert.ok((bundle.deliverables.whyChoose?.length || 0) >= 4);
 });

@@ -67,6 +67,7 @@ export function LibraryDetailView({ initialItem }: { initialItem: LibraryItem })
       tone: item.result.input.tone,
       length: item.result.input.length,
       languageMix: item.result.input.languageMix,
+      layoutStyle: item.result.input.layoutStyle || "editorial-pro",
       keywordsInclude: item.result.input.keywordsInclude || "",
       notes: item.result.input.notes || "",
       deepResearch: item.result.input.deepResearch,

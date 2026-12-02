@@ -30,7 +30,7 @@ import {
   saveApiKey,
   testApiKey,
 } from "../lib/api";
-import { CATEGORIES, LANGUAGE_MIXES, LENGTHS, TONES } from "../lib/storage";
+import { CATEGORIES, LANGUAGE_MIXES, LAYOUT_STYLES, LENGTHS, TONES } from "../lib/storage";
 import { cx, formatBytes } from "../lib/format";
 import { useStudio } from "./StudioProvider";
 import {
@@ -429,6 +429,19 @@ export function SettingsView() {
               {LENGTHS.map((length) => (
                 <option key={length.value} value={length.value}>
                   {length.label} — {length.hint}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Description layout" htmlFor="default-layout" className="sm:col-span-2">
+            <Select
+              id="default-layout"
+              value={draft.layoutStyle}
+              onChange={(event) => patchDraft({ layoutStyle: event.target.value as typeof draft.layoutStyle })}
+            >
+              {LAYOUT_STYLES.map((layout) => (
+                <option key={layout.value} value={layout.value}>
+                  {layout.label} — {layout.hint}
                 </option>
               ))}
             </Select>
