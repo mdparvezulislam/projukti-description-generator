@@ -7,6 +7,7 @@ import type {
   ProductIdentity,
   Tone,
 } from "../types";
+import { cleanPackageItem, dedupePackageContents, dedupeSpecs } from "../server/lib/dedupe";
 
 export interface LayoutMeta {
   value: DescriptionLayout;
@@ -200,12 +201,7 @@ function stripTags(value: string): string {
 }
 
 function formatPackageLine(item: string): string {
-  const trimmed = item.trim().replace(/^[•\-*]\s*/, "");
-  if (!trimmed) return "";
-  if (/^\d+\s*[x×]/i.test(trimmed)) {
-    return trimmed.replace(/^(\d+)\s*[x×]\s*/i, "$1 x ");
-  }
-  return `1 x ${trimmed}`;
+  return cleanPackageItem(item);
 }
 
 function deriveKeyFeatures(deliverables: Deliverables): FeatureItem[] {
@@ -488,8 +484,14 @@ export function renderDescriptionLayoutHtml(
   const features = deriveKeyFeatures(deliverables);
   const whyChoose = deriveWhyChoose(deliverables, brand, mix);
   const benefits = deliverables.bullets.length ? deliverables.bullets : deliverables.highlights;
-  const specs = deliverables.specs;
-  const packages = deliverables.packageContents.map(formatPackageLine).filter(Boolean);
+  const specs = dedupeSpecs(deliverables.specs, 16);
+  const packages = dedupePackageContents(
+    deliverables.packageContents,
+    productName,
+    identity.model
+  )
+    .map(formatPackageLine)
+    .filter(Boolean);
   const steps = deliverables.howToUse;
   const assurance = deriveClosingCta(deliverables, brand, mix);
 
@@ -651,21 +653,28 @@ export function renderDescriptionLayoutPlainText(
   const features = deriveKeyFeatures(deliverables);
   const whyChoose = deriveWhyChoose(deliverables, brand, mix);
   const benefits = deliverables.bullets.length ? deliverables.bullets : deliverables.highlights;
-  const packages = deliverables.packageContents.map(formatPackageLine).filter(Boolean);
+  const specs = dedupeSpecs(deliverables.specs, 16);
+  const packages = dedupePackageContents(
+    deliverables.packageContents,
+    productName,
+    identity.model
+  )
+    .map(formatPackageLine)
+    .filter(Boolean);
   const assurance = deriveClosingCta(deliverables, brand, mix);
 
   const lines: string[] = [deliverables.seoTitle, overview, ""];
 
   if (layout === "spec-datasheet") {
     lines.push(labels.specsOf);
-    deliverables.specs.forEach((spec) => lines.push(`${spec.label}: ${spec.value}`));
+    specs.forEach((spec) => lines.push(`${spec.label}: ${spec.value}`));
     lines.push("", labels.keyFeatures);
     features.forEach((f) => lines.push(`${f.title}: ${f.detail}`));
   } else {
     lines.push(labels.keyFeatures);
     features.forEach((f) => lines.push(`${f.title}: ${f.detail}`));
     lines.push("", labels.specsOf);
-    deliverables.specs.forEach((spec) => lines.push(`${spec.label}: ${spec.value}`));
+    specs.forEach((spec) => lines.push(`${spec.label}: ${spec.value}`));
   }
 
   lines.push("", labels.benefitsUsability);

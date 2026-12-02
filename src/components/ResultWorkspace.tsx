@@ -29,7 +29,7 @@ import {
   renderDescriptionLayoutPlainText,
 } from "../lib/layouts";
 import { LANGUAGE_MIXES, LENGTHS, TONES } from "../lib/storage";
-import { copyToClipboard, copyText } from "../lib/clipboard";
+import { copyToClipboard } from "../lib/clipboard";
 import {
   downloadText,
   resultToCsv,
@@ -268,27 +268,30 @@ export function ResultWorkspace({
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge tone="brand">{result.input.brand}</Badge>
               <Badge tone="ink">{getLayoutMeta(effectiveLayout).shortLabel}</Badge>
-              <Badge tone="neutral">{result.input.tone} tone</Badge>
+              <Badge tone="neutral">{result.input.tone}</Badge>
               <Badge tone="outline">{identity.category}</Badge>
-              {identity.model && <Badge tone="neutral">Model {identity.model}</Badge>}
-              {identity.brand && <Badge tone="neutral">{identity.brand}</Badge>}
+              {identity.model &&
+                identity.model.length <= 22 &&
+                identity.model.toLowerCase() !== result.input.brand.toLowerCase() && (
+                  <Badge tone="neutral">{identity.model}</Badge>
+                )}
             </div>
             <h2 className="mt-2 font-display text-xl font-bold leading-tight tracking-tight text-ink sm:text-2xl">
               {d.seoTitle}
             </h2>
-            <p className="mt-1.5 text-xs font-extrabold uppercase tracking-[0.06em] text-brand-dark">{d.tagline}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+            <p className="mt-1 text-xs font-bold leading-relaxed text-brand-dark">{d.tagline}</p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold uppercase tracking-[0.07em] text-muted">
               <span className="flex items-center gap-1">
                 <Globe className="h-3.5 w-3.5 text-brand" aria-hidden />
                 {quality.languageRatio.bangla}% বাংলা / {quality.languageRatio.english}% EN
               </span>
               <span className="flex items-center gap-1">
                 <FileText className="h-3.5 w-3.5 text-brand" aria-hidden />
-                {quality.wordCount} words · {quality.readingTimeMinutes} min read
+                {quality.wordCount} words
               </span>
               <span className="flex items-center gap-1">
                 <Search className="h-3.5 w-3.5 text-brand" aria-hidden />
-                {d.focusKeywords.length} keywords · {d.tags.length} tags
+                {d.specs.length} specs · {d.packageContents.length} box {d.packageContents.length === 1 ? "item" : "items"}
               </span>
               <span className="flex items-center gap-1">
                 <Wand2 className="h-3.5 w-3.5 text-brand" aria-hidden />
@@ -297,11 +300,11 @@ export function ResultWorkspace({
             </div>
 
             {d.highlights.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {d.highlights.map((highlight, index) => (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {d.highlights.slice(0, 4).map((highlight, index) => (
                   <span
                     key={index}
-                    className="border border-ink bg-paper px-2 py-0.5 text-[11px] font-bold text-ink"
+                    className="border border-ink/35 bg-paper px-2 py-0.5 text-[11px] font-bold text-ink"
                   >
                     ✓ {highlight}
                   </span>
@@ -332,27 +335,13 @@ export function ResultWorkspace({
         )}
 
         {/* Action bar */}
-        <div className="flex flex-col gap-2 border-t-2 border-ink bg-paper px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex flex-col gap-2 border-t-2 border-ink bg-paper px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex flex-wrap items-center gap-1.5">
             <Button variant="brand" size="sm" onClick={copyRich} icon={<Sparkles className="h-3.5 w-3.5" aria-hidden />}>
               Copy formatted
             </Button>
             <CopyButton text={effectiveResult.deliverables.plainText} label="Plain text" copiedLabel="Copied plain" />
             <CopyButton text={effectiveResult.deliverables.formattedHtml} label="Copy HTML" copiedLabel="Copied HTML" />
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={async () => {
-                const ok = await copyText(`${d.seoTitle}\n${d.metaDescription}\n${d.focusKeywords.join(", ")}`);
-                toast(
-                  ok ? "SEO title, description and keywords copied." : "Clipboard blocked by the browser.",
-                  ok ? "success" : "error"
-                );
-              }}
-              icon={<Target className="h-3.5 w-3.5" aria-hidden />}
-            >
-              SEO block
-            </Button>
           </div>
 
           <details ref={exportDetailsRef} className="group relative self-start sm:self-auto">

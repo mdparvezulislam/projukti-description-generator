@@ -10,6 +10,7 @@ import { generate, extractJson, type GeminiCallResult } from "../gemini";
 import { researchSchema, deepReadSchema } from "../schemas";
 import { deepReadPrompt, researchPrompt } from "../prompts";
 import { asStringArray, cleanText } from "../lib/clean";
+import { dedupePackageContents, dedupeSpecs } from "../lib/dedupe";
 import { domainOf, truncate } from "../lib/text";
 import { extractPage, safeFetchText } from "../lib/safeFetch";
 import { isDeepReadEnabled, maxDeepReadPages } from "../config";
@@ -78,7 +79,7 @@ function normalizeSpecs(value: unknown): SpecItem[] {
     const detail = cleanText((raw as { value?: unknown }).value, 220);
     if (label && detail) items.push({ label, value: detail });
   }
-  return uniqueBy(items, (item) => item.label).slice(0, 20);
+  return dedupeSpecs(items, 18);
 }
 
 function normalizePrice(value: unknown): string | null {
@@ -317,7 +318,12 @@ export async function runResearch(input: ResearchInput): Promise<ResearchOutput>
     keywords: normalizeKeywords(parsed?.keywords, [input.identity.productName, ...queryList.slice(0, 4)]),
     priceHintBDT: normalizePrice(parsed?.priceHintBDT),
     commonSpecs: normalizeSpecs(parsed?.commonSpecs),
-    verifiedBoxContents: asStringArray(parsed?.verifiedBoxContents, 10, 180),
+    verifiedBoxContents: dedupePackageContents(
+      asStringArray(parsed?.verifiedBoxContents, 10, 180),
+      input.identity.productName,
+      input.identity.model,
+      input.request.productContent
+    ),
     buyerQuestions: asStringArray(parsed?.buyerQuestions, 8, 240),
     claimsToAvoid: asStringArray(parsed?.claimsToAvoid, 8, 240),
     verifiedFacts: asStringArray(parsed?.verifiedFacts, 16, 320),
@@ -346,11 +352,13 @@ export async function runResearch(input: ResearchInput): Promise<ResearchOutput>
       deepReadMs = deep.ms;
       deepReadTokens = deep.tokens;
       research.deepReadCount = deep.pagesRead;
-      research.commonSpecs = uniqueBy([...research.commonSpecs, ...deep.specs], (spec) => spec.label).slice(0, 20);
-      research.verifiedBoxContents = uniqueBy(
+      research.commonSpecs = dedupeSpecs([...research.commonSpecs, ...deep.specs], 18);
+      research.verifiedBoxContents = dedupePackageContents(
         [...(research.verifiedBoxContents || []), ...deep.boxContents],
-        (item) => item
-      ).slice(0, 10);
+        input.identity.productName,
+        input.identity.model,
+        input.request.productContent
+      );
       research.verifiedFacts = uniqueBy([...research.verifiedFacts, ...deep.facts], (fact) => fact).slice(0, 20);
       research.buyerQuestions = uniqueBy([...research.buyerQuestions, ...deep.buyerQuestions], (question) => question).slice(0, 10);
       research.claimsToAvoid = uniqueBy([...research.claimsToAvoid, ...deep.warnings], (claim) => claim).slice(0, 10);

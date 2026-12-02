@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ClipboardPaste, ImageIcon, RefreshCw, Upload, X } from "lucide-react";
 import { cx } from "../lib/format";
-import { Badge, SectionLabel } from "./ui";
+import { SectionLabel } from "./ui";
 
 export interface StudioImage {
   mimeType: string;
@@ -201,19 +201,19 @@ export function ImageUploader({
             void handleFile(event.dataTransfer.files?.[0]);
           }}
           className={cx(
-            "group flex w-full flex-col items-center justify-center gap-2 border-2 border-dashed px-4 py-6 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
+            "group flex w-full flex-col items-center justify-center gap-1.5 border-2 border-dashed px-4 py-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
             dragging ? "border-brand bg-brand-soft" : "border-ink bg-white hover:bg-brand-soft/50",
             (disabled || busy) && "opacity-60"
           )}
         >
-          <span className="flex h-10 w-10 items-center justify-center border-2 border-ink bg-ink text-white transition-colors group-hover:bg-brand">
+          <span className="flex h-9 w-9 items-center justify-center border-2 border-ink bg-ink text-white transition-colors group-hover:bg-brand">
             <Upload className="h-4 w-4" aria-hidden />
           </span>
           <span className="text-xs font-black uppercase tracking-[0.09em] text-ink">
             {busy ? "Optimising image…" : dragging ? "Drop it here" : "Drop a product photo"}
           </span>
           <span className="flex flex-wrap items-center justify-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted">
-            <span>browse files</span>
+            <span>browse</span>
             <span aria-hidden>·</span>
             <span className="inline-flex items-center gap-1">
               <ClipboardPaste className="h-3 w-3" aria-hidden /> paste
@@ -223,16 +223,6 @@ export function ImageUploader({
           </span>
         </button>
       )}
-
-      <div className="flex items-start gap-2 border-2 border-ink/15 bg-paper px-2.5 py-2">
-        <Badge tone="brand" className="mt-0.5 flex-shrink-0">
-          Tip
-        </Badge>
-        <p className="text-[11px] font-semibold leading-snug text-muted">
-          Photo optional. Gemini reads packaging, ports and labels from the image, then combines that with live Google
-          research before writing.
-        </p>
-      </div>
     </div>
   );
 }

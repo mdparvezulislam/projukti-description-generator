@@ -95,7 +95,7 @@ async function cacheKey(inputs: ReturnType<typeof buildRequestInputs>, image?: {
     modelOverride("qc"),
   ]);
   return hashPayload({
-    v: 6,
+    v: 7,
     inputs,
     imageHash,
     demo,

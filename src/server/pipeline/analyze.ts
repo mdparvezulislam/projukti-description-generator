@@ -3,6 +3,7 @@ import { generateJson, type GeminiPart } from "../gemini";
 import { analysisSchema } from "../schemas";
 import { analyzePrompt } from "../prompts";
 import { clamp, cleanText } from "../lib/clean";
+import { dedupePackageContents, dedupeSpecs } from "../lib/dedupe";
 import { parseHints } from "./demo";
 import { uniqueBy } from "./validate";
 import type { ProgressFn } from "./types";
@@ -37,7 +38,7 @@ function cleanSpecs(value: unknown) {
       return label && detail ? { label, value: detail } : null;
     })
     .filter((item): item is { label: string; value: string } => Boolean(item));
-  return uniqueBy(items, (item) => item.label).slice(0, 16);
+    return dedupeSpecs(items, 16);
 }
 
 function cleanList(value: unknown, max: number, maxLength: number) {
@@ -122,12 +123,19 @@ export async function runAnalyze(input: AnalyzeInput): Promise<AnalyzeOutput> {
       );
     }
 
+    const productName = cleanText(raw.productName, 160) || hints.productName;
+    const model = cleanText(raw.model, 60) || hints.model || null;
     const parsedSpecs = cleanSpecs(raw.specs);
-    const parsedBoxItems = cleanList(raw.boxItems, 10, 160);
+    const parsedBoxItems = dedupePackageContents(
+      cleanList(raw.boxItems, 12, 160),
+      productName,
+      model,
+      input.request.productContent
+    );
     const identity: ProductIdentity = {
-      productName: cleanText(raw.productName, 160) || hints.productName,
+      productName,
       brand: cleanText(raw.brand, 80) || hints.brand || null,
-      model: cleanText(raw.model, 60) || hints.model || null,
+      model,
       category: cleanText(raw.category, 80) || hints.category,
       subcategory: cleanText(raw.subcategory, 80) || null,
       confidence: clamp(Number(raw.confidence ?? 0.6) || 0.6, 0, 1),

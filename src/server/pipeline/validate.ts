@@ -10,6 +10,13 @@ import type {
   SpecItem,
 } from "../../types";
 import { renderDescriptionLayoutHtml, renderDescriptionLayoutPlainText } from "../../lib/layouts";
+import {
+  canonicalSpecGroup,
+  dedupeBullets,
+  dedupeKeyFeatures,
+  dedupePackageContents,
+  dedupeSpecs,
+} from "../lib/dedupe";
 import { containsInlineStyles, normalizeDescriptionHtml } from "../lib/html";
 import { languageRatio, sanitizeText, slugify, stripHtml, truncate } from "../lib/text";
 import { ratioTargets } from "../prompts";
@@ -41,14 +48,7 @@ function cleanList(values: unknown, maxItems: number, maxLength = 300): string[]
   );
 }
 
-function canonicalSpecKey(label: string): string {
-  const normalized = label.trim().toLowerCase().replace(/\s+/g, " ");
-  if (normalized === "colour") return "color";
-  if (normalized === "size" || normalized === "dimensions" || normalized === "size / dimensions") return "dimensions";
-  return normalized;
-}
-
-function cleanSpecs(values: unknown, maxItems = 18): SpecItem[] {
+function cleanSpecs(values: unknown, maxItems = 16): SpecItem[] {
   if (!Array.isArray(values)) return [];
   const items: SpecItem[] = [];
   for (const raw of values) {
@@ -58,10 +58,10 @@ function cleanSpecs(values: unknown, maxItems = 18): SpecItem[] {
     if (!label || !value) continue;
     items.push({ label, value });
   }
-  return uniqueBy(items, (item) => canonicalSpecKey(item.label)).slice(0, maxItems);
+  return dedupeSpecs(items, maxItems);
 }
 
-function cleanKeyFeatures(values: unknown, maxItems = 8): FeatureItem[] {
+function cleanKeyFeatures(values: unknown, maxItems = 7): FeatureItem[] {
   if (!Array.isArray(values)) return [];
   const items: FeatureItem[] = [];
   for (const raw of values) {
@@ -71,16 +71,7 @@ function cleanKeyFeatures(values: unknown, maxItems = 8): FeatureItem[] {
     if (!title || !detail) continue;
     items.push({ title, detail });
   }
-  return uniqueBy(items, (item) => item.title).slice(0, maxItems);
-}
-
-function normalizeBoxItem(raw: string): string {
-  const trimmed = raw.trim().replace(/^[•\-*]\s*/, "");
-  if (!trimmed) return "";
-  if (/^\d+\s*[x×]/i.test(trimmed)) {
-    return trimmed.replace(/^(\d+)\s*[x×]\s*/i, "$1 x ");
-  }
-  return trimmed;
+  return dedupeKeyFeatures(items, maxItems);
 }
 
 function buildFallbackHtml(
@@ -174,27 +165,39 @@ export function normalizeDeliverables(
 
   const overview = clean(raw.overview, 1000);
   const closingCta = clean(raw.closingCta, 600);
-  const highlights = cleanList(raw.highlights, 8, 80);
-  const keyFeatures = cleanKeyFeatures(raw.keyFeatures, 8);
-  const bullets = cleanList(raw.bullets, 8, 400);
-  const whyChoose = cleanList(raw.whyChoose, 7, 320);
-  const rawPackagePool = [
-    ...(Array.isArray(raw.packageContents) ? raw.packageContents : []),
-    ...(identity.boxItems || []),
-    ...(research.verifiedBoxContents || []),
-  ];
-  const packageContents = uniqueBy(
-    cleanList(rawPackagePool, 10, 180).map(normalizeBoxItem).filter(Boolean),
-    (item) => item.replace(/^\d+\s*x\s+/i, "")
-  );
-  const howToUse = cleanList(raw.howToUse, 10, 300);
+  const highlights = cleanList(raw.highlights, 6, 80);
+  const keyFeatures = cleanKeyFeatures(raw.keyFeatures, 7);
+  const featureDetails = keyFeatures.map((item) => item.detail);
+  const bullets = dedupeBullets(cleanList(raw.bullets, 10, 400), 7, featureDetails);
+  const whyChoose = dedupeBullets(cleanList(raw.whyChoose, 9, 320), 6, [...featureDetails, ...bullets]);
 
-  const specPool = [
-    ...(Array.isArray(raw.specs) ? (raw.specs.filter(Boolean) as SpecItem[]) : []),
-    ...identity.specs,
-    ...research.commonSpecs,
-  ];
-  const specs = cleanSpecs(specPool, 18);
+  const rawWriterPackages = cleanList(raw.packageContents, 12, 180);
+  const writerPackages = dedupePackageContents(
+    rawWriterPackages,
+    identity.productName,
+    identity.model,
+    request.productContent
+  );
+  const fallbackPackages = dedupePackageContents(
+    cleanList([...(identity.boxItems || []), ...(research.verifiedBoxContents || [])], 12, 180),
+    identity.productName,
+    identity.model,
+    request.productContent
+  );
+  const packageContents = writerPackages.length ? writerPackages : fallbackPackages;
+
+  const howToUse = dedupeBullets(cleanList(raw.howToUse, 10, 300), 8);
+
+  const primarySpecs = cleanSpecs(raw.specs, 16);
+  const seenSpecGroups = new Set(primarySpecs.map((spec) => canonicalSpecGroup(spec.label)));
+  if (seenSpecGroups.has("battery")) seenSpecGroups.add("battery_type");
+  const backfillSpecs =
+    request.languageMix === "bangla" && primarySpecs.length >= 4
+      ? []
+      : dedupeSpecs([...identity.specs, ...research.commonSpecs], 16).filter(
+          (spec) => !seenSpecGroups.has(canonicalSpecGroup(spec.label))
+        );
+  const specs = [...primarySpecs, ...backfillSpecs].slice(0, 16);
 
   const faqSource = Array.isArray(raw.faq) ? raw.faq : [];
   const faq: FaqItem[] = [];

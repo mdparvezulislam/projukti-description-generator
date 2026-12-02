@@ -160,7 +160,7 @@ export function ProductInputPanel({
             rows={5}
             value={draft.productContent}
             onChange={(event) => patchDraft({ productContent: event.target.value.slice(0, 8000) })}
-            placeholder="Name, model and key specs. Example: T800 Ultra Smartwatch with Bluetooth call, 1.99 inch HD display, 500mAh battery, IP67…"
+            placeholder="Paste product name, specs, or multiple supplier descriptions (auto-merged into 1 clean product without duplicates)…"
             className="min-h-[116px] resize-y"
           />
           <div className="flex flex-wrap items-center gap-1.5">
@@ -252,9 +252,8 @@ export function ProductInputPanel({
               );
             })}
           </div>
-          <p className="border-l-2 border-brand bg-paper px-2.5 py-1.5 text-[10.5px] font-semibold leading-snug text-ink-soft">
-            <strong className="font-black text-ink">{getLayoutMeta(draft.layoutStyle).label}:</strong>{" "}
-            {getLayoutMeta(draft.layoutStyle).sections.join(" → ")}
+          <p className="border-l-2 border-brand bg-paper px-2.5 py-1 text-[10.5px] font-semibold leading-snug text-ink-soft">
+            {getLayoutMeta(draft.layoutStyle).hint}
           </p>
         </fieldset>
 

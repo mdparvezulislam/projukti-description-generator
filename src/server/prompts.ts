@@ -9,6 +9,7 @@ import type {
   Tone,
 } from "../types";
 import { getLayoutMeta } from "../lib/layouts";
+import { dedupePackageContents, dedupeSpecs } from "./lib/dedupe";
 
 const MIX_INSTRUCTION: Record<LanguageMix, string> = {
   "60-40": `LANGUAGE MIX: 60% BANGLA (বাংলা লিপি) + 40% ENGLISH — STRICT FIELD CONTRACT:
@@ -129,7 +130,12 @@ export interface AnalyzePromptInput {
 }
 
 export function analyzePrompt(input: AnalyzePromptInput): { system: string; user: string } {
-  const system = `You are a senior e-commerce product data specialist. Inspect supplier text, product photos and page excerpts and return 100% real, verifiable product identity and specification data. Never guess or invent specs: omit unconfirmed numbers from specs and list them in uncertainties so Google Search can verify them.`;
+  const system = `You are a senior e-commerce product data specialist. Inspect supplier text, product photos and page excerpts and return 100% real, consolidated, verifiable product identity and specification data.
+CRITICAL MULTI-SOURCE CONSOLIDATION RULE:
+- Merchants often paste 2–4 descriptions or spec tables from different supplier pages for ONE SINGLE PRODUCT (1 unit in stock — NOT 2 products or a bundle unless "Pack of 2 / Set of N / Combo" is explicitly stated).
+- Merge duplicate or synonym specs (e.g., "Type" + "Product Type", "Battery" + "Battery Capacity" + "Battery Type", "Battery Backup" + "Working Time", "Control" + "Brightness Control", "Light Source: 23 LED Bulbs" + "Light Source: LED") into ONE clean, accurate row per attribute. If two sources give slightly different conditional ranges (e.g., "3–5 hours" and "up to 4–10 hours depending on brightness"), reconcile honestly (e.g., "Approx. 3–10 hours (depends on brightness level)").
+- Strip copy-paste table headers glued to text (such as "Parameter Details", "Specification Value") and strip raw prefixes ("1*", "1×", "•") so every boxItems entry is formatted cleanly as "1 x [Item]" with ZERO duplicate lamp/product or cable entries.
+- Never guess or invent unverified numbers: omit unconfirmed specs and list them in uncertainties.`;
 
   const user = `TASK: ANALYZE_PRODUCT
 
@@ -258,25 +264,21 @@ export function writePrompt(input: WritePromptInput): { system: string; user: st
   const layoutMeta = getLayoutMeta(layout);
   const targets = ratioTargets(request.languageMix);
 
-  const mergedSpecsMap = new Map<string, { label: string; value: string }>();
-  for (const spec of [...identity.specs, ...research.commonSpecs]) {
-    const key = spec.label.trim().toLowerCase();
-    if (key && spec.value.trim() && !mergedSpecsMap.has(key)) {
-      mergedSpecsMap.set(key, { label: spec.label.trim(), value: spec.value.trim() });
-    }
-  }
-  const verifiedSpecs = Array.from(mergedSpecsMap.values()).slice(0, 18);
+  const verifiedSpecs = dedupeSpecs([...identity.specs, ...research.commonSpecs], 16);
 
   const facts = [
     ...verifiedSpecs.map((spec) => `${spec.label}: ${spec.value}`),
     ...(input.deepFacts || []),
     ...research.verifiedFacts,
   ].filter(Boolean);
-  const uniqueFacts = Array.from(new Set(facts)).slice(0, 28);
+  const uniqueFacts = Array.from(new Set(facts)).slice(0, 26);
 
-  const confirmedBox = Array.from(
-    new Set([...(identity.boxItems || []), ...(research.verifiedBoxContents || [])].filter(Boolean))
-  ).slice(0, 10);
+  const confirmedBox = dedupePackageContents(
+    [...(identity.boxItems || []), ...(research.verifiedBoxContents || [])].filter(Boolean),
+    identity.productName,
+    identity.model,
+    request.productContent
+  );
 
   const requestedKeywords = (request.keywordsInclude || "")
     .split(/[,;]/)
@@ -294,10 +296,11 @@ export function writePrompt(input: WritePromptInput): { system: string; user: st
   const layoutRule = layoutCopyInstruction(layout);
 
   const system = `You are the Principal E-Commerce Product Copywriter for "${request.brand}".
-You MUST obey THREE NON-NEGOTIABLE LAWS on every generation:
-1. 100% REAL VERIFIED DATA: Only state numbers, dimensions, materials, wattages, voltages, battery capacities, modes, ranges, and box items that appear in VERIFIED SPECIFICATIONS, VERIFIED FACTS, CONFIRMED BOX CONTENTS, or USER INPUT. Never invent specs or warranties.
-2. EXACT LANGUAGE SCRIPT OBEDIENCE: Target ratio is ${targets.bangla}% Bangla (বাংলা লিপি) / ${targets.english}% English. Follow the field-by-field script contract strictly — NEVER output English sentences in fields assigned to বাংলা লিপি, and NEVER output বাংলা in 100% English mode!
-3. DISTINCT TONE & LAYOUT VOICE: Match the requested "${request.tone}" tone and "${layoutMeta.label}" layout voice unmistakably.`;
+You MUST obey FOUR NON-NEGOTIABLE LAWS on every generation:
+1. 100% REAL VERIFIED DATA (ZERO FAKE DATA): Only state numbers, dimensions, materials, wattages, voltages, battery capacities, modes, ranges, and box items confirmed in VERIFIED SPECIFICATIONS, VERIFIED FACTS, CONFIRMED PACKAGING, or USER INPUT. Never invent specs, prices, or warranties.
+2. MULTI-SOURCE CONSOLIDATION & ZERO DUPLICATION: Even when USER INPUT pastes 2–4 descriptions/tables of the same item, it represents ONE single unit (stock = 1) unless a multi-pack is explicitly named. Never list the main product or USB cable twice in packageContents, never write "1 x 1* ...", never leak table headers like "Parameter Details", never emit duplicate/synonym spec rows, and never repeat the same sentences across keyFeatures, bullets, and whyChoose.
+3. EXACT LANGUAGE SCRIPT OBEDIENCE: Target ratio is ${targets.bangla}% Bangla (বাংলা লিপি) / ${targets.english}% English. Follow the field-by-field script contract strictly — NEVER output English sentences in fields assigned to বাংলা লিপি, and NEVER output বাংলা in 100% English mode!
+4. DISTINCT TONE & LAYOUT VOICE: Match the requested "${request.tone}" tone and "${layoutMeta.label}" layout voice unmistakably.`;
 
   const isBanglaProse = request.languageMix !== "english";
   const featureExample =
@@ -358,10 +361,10 @@ FIELD-BY-FIELD DELIVERABLE REQUIREMENTS:
 - tagline: 1 crisp hook line (${isBanglaProse ? "বাংলা লিপিতে লিখুন" : "in English"}).
 - overview: Opening product summary (${isBanglaProse && request.languageMix !== "50-50" ? "অবশ্যই সাবলীল বাংলা লিপিতে লিখুন — ইংরেজি বাক্য নয়!" : request.languageMix === "50-50" ? "1st sentence English + 2nd-3rd sentences বাংলা লিপিতে" : "in polished English"}).
 - keyFeatures: Array of { title, detail } grounded 100% in real product specs. ${featureExample}
-- specs: 8–16 verified { label, value } rows (${request.languageMix === "bangla" ? "label ও value বাংলায়/ইংরেজি ইউনিটে" : "clean English labels & verified values"}).
-- bullets: "Benefits & Usability" items (${isBanglaProse ? "প্রতিটি পয়েন্ট অবশ্যই সাবলীল বাংলা লিপিতে লিখুন!" : "in crisp English"}).
-- whyChoose: "Why Choose This Product" items (${isBanglaProse ? "প্রতিটি পয়েন্ট অবশ্যই সাবলীল বাংলা লিপিতে লিখুন!" : "in crisp English"}).
-- packageContents: Confirmed box items formatted as "1 x [Item]" (${request.languageMix === "bangla" ? "যেমন: 1 x রিচার্জেবল ডেস্ক ল্যাম্প" : "e.g., 1 x Rechargeable Desk Lamp"}).
+- specs: 8–15 consolidated, non-overlapping { label, value } rows — merge synonyms (e.g., one Battery row, one Working/Backup Time row, one Control row) with zero duplicate attributes (${request.languageMix === "bangla" ? "label ও value বাংলায়/ইংরেজি ইউনিটে" : "clean English labels & verified values"}).
+- bullets: "Benefits & Usability" — distinct real-world use cases & daily scenarios not repeating keyFeatures (${isBanglaProse ? "প্রতিটি পয়েন্ট অবশ্যই সাবলীল বাংলা লিপিতে লিখুন!" : "in crisp English"}).
+- whyChoose: "Why Choose This Product" — distinct build, value, giftability, or store-trust differentiators not repeating bullets (${isBanglaProse ? "প্রতিটি পয়েন্ট অবশ্যই সাবলীল বাংলা লিপিতে লিখুন!" : "in crisp English"}).
+- packageContents: Unique confirmed box items formatted strictly as "1 x [Clean Item Name]" — list the main product ONCE and each distinct confirmed accessory ONCE, with zero "1*" or duplicate items (${request.languageMix === "bangla" ? "যেমন: 1 x রিচার্জেবল ডেস্ক ল্যাম্প" : "e.g., 1 x Rechargeable Desk Lamp"}).
 - howToUse: Clear step-by-step usage instructions (${isBanglaProse ? "অবশ্যই বাংলা লিপিতে লিখুন!" : "in crisp English"}).
 - closingCta: 1–2 sentences mentioning "${request.brand}" (keep "${request.brand}" in its exact original spelling, never transliterate the store name!), nationwide Cash on Delivery, and parcel inspection, written in the exact ${request.tone.toUpperCase()} tone (${isBanglaProse ? "অবশ্যই বাংলা লিপিতে লিখুন, শুধু স্টোরের নাম " + request.brand + " ইংরেজিতেই রাখুন!" : "in English"}).
 - highlights: 4–6 short 2–5 word chips (${request.languageMix === "bangla" ? "বাংলায়" : "in English"}).

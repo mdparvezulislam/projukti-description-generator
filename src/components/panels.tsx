@@ -36,6 +36,7 @@ import {
   renderDescriptionLayoutHtml,
   renderDescriptionLayoutPlainText,
 } from "../lib/layouts";
+import { dedupePackageContents, dedupeSpecs } from "../server/lib/dedupe";
 import {
   buildSearchUrl,
   cx,
@@ -132,19 +133,11 @@ export function DescriptionPanel({
 
   return (
     <div className="space-y-3">
-      <div className="border-2 border-ink bg-paper p-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="micro-label flex items-center gap-1.5 text-ink">
-            <LayoutTemplate className="h-3.5 w-3.5 text-brand" aria-hidden /> Description design layout
-          </span>
-          <span className="text-[10.5px] font-bold uppercase tracking-wide text-muted">
-            Active: {activeLayoutMeta.label}
-          </span>
-        </div>
+      <div className="flex flex-col gap-2 border-2 border-ink bg-paper p-2 lg:flex-row lg:items-center lg:justify-between">
         <div
           role="radiogroup"
           aria-label="Select description design layout"
-          className="no-scrollbar mt-2 flex max-w-full gap-1.5 overflow-x-auto pb-0.5"
+          className="no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0"
         >
           {LAYOUT_OPTIONS.map((option) => {
             const active = currentLayout === option.value;
@@ -156,7 +149,7 @@ export function DescriptionPanel({
                 aria-checked={active}
                 onClick={() => setLayout(option.value)}
                 className={cx(
-                  "inline-flex min-h-9 flex-none items-center gap-1.5 border-2 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide transition-colors",
+                  "inline-flex min-h-10 sm:min-h-8 flex-none items-center gap-1.5 border-2 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide transition-colors",
                   active
                     ? "border-ink bg-ink text-white shadow-[2px_2px_0_0_#c2410c]"
                     : "border-ink/35 bg-white text-ink hover:border-ink hover:bg-brand-soft"
@@ -168,38 +161,26 @@ export function DescriptionPanel({
             );
           })}
         </div>
-      </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <SegmentedControl
           ariaLabel="Description view"
-          className="w-full sm:w-auto"
+          className="w-full flex-shrink-0 sm:w-auto"
           value={view}
           onChange={setView}
           options={[
-            { value: "preview", label: "Storefront" },
-            { value: "html", label: "HTML source" },
-            { value: "plain", label: "Plain text" },
+            { value: "preview", label: "Preview" },
+            { value: "html", label: "HTML" },
+            { value: "plain", label: "Plain" },
           ]}
         />
-        <div className="flex flex-wrap items-center gap-1.5">
-          <CopyButton
-            text={activePlain}
-            html={activeHtml}
-            label="Copy rich text"
-            copiedLabel="Copied formatted"
-            variant="brand"
-          />
-          <CopyButton text={activeHtml} label="HTML" copiedLabel="Copied" />
-        </div>
       </div>
 
       {view === "preview" && (
         <div
-          className="max-h-[680px] overflow-x-auto overflow-y-auto border-2 border-ink bg-white p-4 sm:p-7"
+          className="max-h-[700px] overflow-x-auto overflow-y-auto border-2 border-ink bg-white p-4 sm:p-7"
           tabIndex={0}
           role="region"
-          aria-label="Description preview, scrollable"
+          aria-label={`${activeLayoutMeta.label} description preview, scrollable`}
         >
           <div
             className="desc-preview scroll-area"
@@ -210,7 +191,7 @@ export function DescriptionPanel({
 
       {view === "html" && (
         <div
-          className="max-h-[680px] overflow-auto border-2 border-ink bg-ink p-4 text-white"
+          className="max-h-[700px] overflow-auto border-2 border-ink bg-ink p-4 text-white"
           tabIndex={0}
           role="region"
           aria-label="HTML source, scrollable"
@@ -223,7 +204,7 @@ export function DescriptionPanel({
 
       {view === "plain" && (
         <div
-          className="max-h-[680px] overflow-auto border-2 border-ink bg-white p-4 sm:p-5"
+          className="max-h-[700px] overflow-auto border-2 border-ink bg-white p-4 sm:p-5"
           tabIndex={0}
           role="region"
           aria-label="Plain text listing, scrollable"
@@ -234,10 +215,9 @@ export function DescriptionPanel({
         </div>
       )}
 
-      <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-muted">
-        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-success" aria-hidden />
-        All 5 layouts use sanitised inline CSS (allowlist tags only), so pasting into Shopify, WooCommerce, Daraz or
-        WordPress preserves exact typography without scripts.
+      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold text-muted">
+        <ShieldCheck className="h-3.5 w-3.5 flex-shrink-0 text-success" aria-hidden />
+        <span>Sanitised inline CSS — paste directly into Shopify, WooCommerce, Daraz or WordPress.</span>
       </p>
     </div>
   );
@@ -436,6 +416,11 @@ export function ContentPanel({ result }: { result: GenerationResult }) {
   const d = result.deliverables;
   const keyFeatures = d.keyFeatures || [];
   const whyChoose = d.whyChoose || [];
+  const cleanSpecsList = useMemo(() => dedupeSpecs(d.specs, 16), [d.specs]);
+  const cleanPackages = useMemo(
+    () => dedupePackageContents(d.packageContents, result.identity.productName, result.identity.model),
+    [d.packageContents, result.identity.model, result.identity.productName]
+  );
 
   return (
     <div className="space-y-4">
@@ -474,13 +459,13 @@ export function ContentPanel({ result }: { result: GenerationResult }) {
         <ContentBlock
           title={`Specifications of ${result.identity.productName}`}
           icon={<Gauge className="h-3.5 w-3.5 text-brand" aria-hidden />}
-          count={d.specs.length}
-          copyValue={d.specs.map((spec) => `${spec.label}: ${spec.value}`).join("\n")}
+          count={cleanSpecsList.length}
+          copyValue={cleanSpecsList.map((spec) => `${spec.label}: ${spec.value}`).join("\n")}
         >
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Product specifications">
             <table className="w-full border-collapse text-left">
               <tbody>
-                {d.specs.map((spec, index) => (
+                {cleanSpecsList.map((spec, index) => (
                   <tr key={index} className="border-b border-ink/10 last:border-0">
                     <th scope="row" className="w-[42%] py-1.5 pr-2 align-top text-[11px] font-black uppercase tracking-wide text-muted">
                       {spec.label}
@@ -530,11 +515,11 @@ export function ContentPanel({ result }: { result: GenerationResult }) {
         <ContentBlock
           title="Packaging content"
           icon={<Package className="h-3.5 w-3.5 text-brand" aria-hidden />}
-          count={d.packageContents.length}
-          copyValue={d.packageContents.join("\n")}
+          count={cleanPackages.length}
+          copyValue={cleanPackages.join("\n")}
         >
           <ul className="space-y-1.5 text-[13px] text-ink">
-            {d.packageContents.map((item, index) => (
+            {cleanPackages.map((item, index) => (
               <li key={index} className="flex gap-2">
                 <span className="text-brand" aria-hidden>▸</span>
                 <span>{item}</span>

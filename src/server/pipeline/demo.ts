@@ -10,6 +10,7 @@ import type {
 } from "../../types";
 import { renderDescriptionLayoutHtml, renderDescriptionLayoutPlainText } from "../../lib/layouts";
 import { normalizeDescriptionHtml } from "../lib/html";
+import { dedupePackageContents, dedupeSpecs } from "../lib/dedupe";
 import { slugify, truncate } from "../lib/text";
 import { runDeterministicQuality } from "./validate";
 
@@ -139,16 +140,17 @@ export function parseHints(request: GenerationRequestInputs, pageTitle?: string,
   const color = source.match(COLOR_RE);
   if (color) add("Colour", color[1].replace(/\b\w/g, (char) => char.toUpperCase()));
 
-  const boxItems: string[] = [];
-  const boxRegex = /(?:^|\n)\s*(\d+\s*[x×]\s*[^\n,;]{3,70})/gi;
+  const rawBoxItems: string[] = [];
+  const boxRegex = /(?:^|\n)\s*(\d+\s*[x×*]\s*[^\n,;]{3,90})/gi;
   for (const match of source.matchAll(boxRegex)) {
-    const formatted = match[1].trim().replace(/^(\d+)\s*[x×]\s*/i, "$1 x ");
-    if (!boxItems.includes(formatted)) boxItems.push(formatted);
+    rawBoxItems.push(match[1].trim());
   }
+  let boxItems = dedupePackageContents(rawBoxItems, productName, modelMatch ? modelMatch[1] : null, source);
   if (!boxItems.length) {
-    boxItems.push(`1 x ${productName}`);
-    if (/usb|type[- ]?c|charging cable/i.test(source)) boxItems.push("1 x USB Power / Charging Cable");
-    if (/remote\s*control/i.test(source)) boxItems.push("1 x Remote Control");
+    const inferred = [`1 x ${productName}`];
+    if (/usb|type[- ]?c|charging cable/i.test(source)) inferred.push("1 x USB Power / Charging Cable");
+    if (/remote\s*control/i.test(source)) inferred.push("1 x Remote Control");
+    boxItems = dedupePackageContents(inferred, productName, modelMatch ? modelMatch[1] : null, source);
   }
 
   if (!specs.length) {
@@ -163,7 +165,7 @@ export function parseHints(request: GenerationRequestInputs, pageTitle?: string,
     brand: brandMatch || null,
     model: modelMatch ? modelMatch[1] : null,
     category: categoryHint,
-    specs: specs.slice(0, 14),
+    specs: dedupeSpecs(specs, 14),
     boxItems: boxItems.slice(0, 8),
     color: color ? color[1] : null,
     material: materialMatches[0] || null,
