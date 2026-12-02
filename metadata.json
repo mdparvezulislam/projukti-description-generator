@@ -1,0 +1,10 @@
+{
+  "name": "Projukti Description Generator",
+  "shortName": "Projukti",
+  "fullName": "Ecommerce Product Generator",
+  "description": "AI ecommerce product description generator: product name, details, link or photo in — original bilingual Bangla/English listing with live Google research and a complete SEO pack out.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

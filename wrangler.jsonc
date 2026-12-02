@@ -1,0 +1,57 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "projukti-description-generator",
+  "main": "vinext/server/fetch-handler",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "preview_urls": true,
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "d.projuktilabs.tech",
+      "custom_domain": true
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "assets": {
+    "directory": "dist/client",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/*",
+      "!/_next/static/*",
+      "!/*/_next/static/*"
+    ]
+  },
+  // Durable key/value store for saved descriptions + runtime settings (including
+  // hot-swapped Gemini API keys) when external MySQL is not configured.
+  "kv_namespaces": [
+    {
+      "binding": "PROJUKTI_STORE",
+      "id": "24cd1d1d919647e6a8be9d71243a0d5e"
+    }
+  ],
+  "vars": {
+    "DEMO_MODE": "false",
+    "DISABLE_QC": "false",
+    "DISABLE_DEEP_READ": "false",
+    "MAX_DEEP_READ_PAGES": "3"
+  }
+  // Production MySQL edge connection pooling via Cloudflare Hyperdrive:
+  // Run: pnpm wrangler hyperdrive create projukti-mysql --connection-string="mysql://user:pass@host:3306/dbname"
+  // Then uncomment and paste the returned Hyperdrive ID below (or set DATABASE_URL via `pnpm wrangler secret put DATABASE_URL`):
+  // "hyperdrive": [
+  //   {
+  //     "binding": "HYPERDRIVE",
+  //     "id": "<YOUR_HYPERDRIVE_ID>"
+  //   }
+  // ]
+}

@@ -1,0 +1,27 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Projukti Description Generator — Ecommerce Product Generator
+# Copy this file to `.dev.vars` (for `pnpm dev`) and fill in what you need.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Gemini API key (required for live vision, Google research and AI copywriting).
+# Get one free at https://aistudio.google.com/apikey
+# You can also paste it in the app under Settings → Gemini connection.
+GEMINI_API_KEY=""
+
+# Optional MySQL storage (MySQL 8+, TiDB Cloud, PlanetScale, Aiven, RDS…).
+# Leave empty to use the Cloudflare KV store (PROJUKTI_STORE).
+DATABASE_URL=""
+
+# Optional runtime toggles
+DEMO_MODE="false"
+DISABLE_QC="false"
+DISABLE_DEEP_READ="false"
+MAX_DEEP_READ_PAGES="3"
+# STRICT_MYSQL="true"
+
+# Optional per-stage Gemini model overrides (auto-detected when empty)
+GEMINI_MODEL_ANALYZE=""
+GEMINI_MODEL_RESEARCH=""
+GEMINI_MODEL_WRITE=""
+GEMINI_MODEL_QC=""
+GEMINI_MODEL_REFINE=""
