@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  Award,
   BookOpen,
   Check,
   CheckCircle2,
@@ -15,6 +16,8 @@ import {
   Gauge,
   Globe,
   Info,
+  Layers,
+  LayoutTemplate,
   ListChecks,
   Package,
   Quote,
@@ -25,8 +28,14 @@ import {
   Timer,
   XCircle,
 } from "lucide-react";
-import type { GenerationResult } from "../types";
+import type { DescriptionLayout, GenerationResult } from "../types";
 import { copyText } from "../lib/clipboard";
+import {
+  getLayoutMeta,
+  LAYOUT_OPTIONS,
+  renderDescriptionLayoutHtml,
+  renderDescriptionLayoutPlainText,
+} from "../lib/layouts";
 import {
   buildSearchUrl,
   cx,
@@ -73,10 +82,92 @@ function InlineCopy({ text, label = "Copy" }: { text: string; label?: string }) 
 
 export function DescriptionPanel({ result }: { result: GenerationResult }) {
   const [view, setView] = useState<"preview" | "html" | "plain">("preview");
-  const { deliverables } = result;
+  const [layoutView, setLayoutView] = useState<"generated" | DescriptionLayout>("generated");
+  const { deliverables, identity, input } = result;
+  const generatedLayoutMeta = getLayoutMeta(input.layoutStyle);
+
+  useEffect(() => {
+    setLayoutView("generated");
+  }, [result.id, deliverables.formattedHtml]);
+
+  const activeHtml = useMemo(() => {
+    if (layoutView === "generated") return deliverables.formattedHtml;
+    return renderDescriptionLayoutHtml(
+      deliverables,
+      identity,
+      { brand: input.brand, languageMix: input.languageMix },
+      layoutView
+    );
+  }, [deliverables, identity, input.brand, input.languageMix, layoutView]);
+
+  const activePlain = useMemo(() => {
+    if (layoutView === "generated") return deliverables.plainText;
+    return renderDescriptionLayoutPlainText(
+      deliverables,
+      identity,
+      { brand: input.brand, languageMix: input.languageMix },
+      layoutView
+    );
+  }, [deliverables, identity, input.brand, input.languageMix, layoutView]);
+
+  const activeLayoutMeta = layoutView === "generated" ? generatedLayoutMeta : getLayoutMeta(layoutView);
 
   return (
     <div className="space-y-3">
+      <div className="border-2 border-ink bg-paper p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="micro-label flex items-center gap-1.5 text-ink">
+            <LayoutTemplate className="h-3.5 w-3.5 text-brand" aria-hidden /> Live description layout switcher
+          </span>
+          <span className="text-[10.5px] font-bold uppercase tracking-wide text-muted">
+            {layoutView === "generated"
+              ? `AI original (${generatedLayoutMeta.shortLabel})`
+              : `Switched to ${activeLayoutMeta.shortLabel}`}
+          </span>
+        </div>
+        <div
+          role="radiogroup"
+          aria-label="Preview description design layout"
+          className="no-scrollbar mt-2 flex max-w-full gap-1.5 overflow-x-auto pb-0.5"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={layoutView === "generated"}
+            onClick={() => setLayoutView("generated")}
+            className={cx(
+              "inline-flex min-h-9 flex-none items-center gap-1.5 border-2 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide transition-colors",
+              layoutView === "generated"
+                ? "border-ink bg-ink text-white shadow-[2px_2px_0_0_#c2410c]"
+                : "border-ink/40 bg-white text-ink hover:border-ink hover:bg-brand-soft"
+            )}
+          >
+            <Sparkles className="h-3 w-3 text-brand-bright" aria-hidden />
+            <span>AI Original ({generatedLayoutMeta.shortLabel})</span>
+          </button>
+          {LAYOUT_OPTIONS.map((option) => {
+            const active = layoutView === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setLayoutView(option.value)}
+                className={cx(
+                  "inline-flex min-h-9 flex-none items-center gap-1.5 border-2 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide transition-colors",
+                  active
+                    ? "border-ink bg-brand text-white shadow-hard-xs"
+                    : "border-ink/35 bg-white text-ink hover:border-ink hover:bg-white"
+                )}
+              >
+                <span>{option.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <SegmentedControl
           ariaLabel="Description view"
@@ -91,60 +182,60 @@ export function DescriptionPanel({ result }: { result: GenerationResult }) {
         />
         <div className="flex flex-wrap items-center gap-1.5">
           <CopyButton
-            text={deliverables.plainText}
-            html={deliverables.formattedHtml}
+            text={activePlain}
+            html={activeHtml}
             label="Copy rich text"
             copiedLabel="Copied formatted"
             variant="brand"
           />
-          <CopyButton text={deliverables.formattedHtml} label="HTML" copiedLabel="Copied" />
+          <CopyButton text={activeHtml} label="HTML" copiedLabel="Copied" />
         </div>
       </div>
 
       {view === "preview" && (
         <div
-          className="max-h-[660px] overflow-x-auto overflow-y-auto border-2 border-ink bg-white p-4 sm:p-7"
+          className="max-h-[680px] overflow-x-auto overflow-y-auto border-2 border-ink bg-white p-4 sm:p-7"
           tabIndex={0}
           role="region"
           aria-label="Description preview, scrollable"
         >
           <div
             className="desc-preview scroll-area"
-            dangerouslySetInnerHTML={{ __html: deliverables.formattedHtml }}
+            dangerouslySetInnerHTML={{ __html: activeHtml }}
           />
         </div>
       )}
 
       {view === "html" && (
         <div
-          className="max-h-[660px] overflow-auto border-2 border-ink bg-ink p-4 text-white"
+          className="max-h-[680px] overflow-auto border-2 border-ink bg-ink p-4 text-white"
           tabIndex={0}
           role="region"
           aria-label="HTML source, scrollable"
         >
           <pre className="whitespace-pre-wrap break-words font-mono text-[11.5px] leading-relaxed text-white/90">
-            {deliverables.formattedHtml}
+            {activeHtml}
           </pre>
         </div>
       )}
 
       {view === "plain" && (
         <div
-          className="max-h-[660px] overflow-auto border-2 border-ink bg-white p-4 sm:p-5"
+          className="max-h-[680px] overflow-auto border-2 border-ink bg-white p-4 sm:p-5"
           tabIndex={0}
           role="region"
           aria-label="Plain text listing, scrollable"
         >
           <pre className="whitespace-pre-wrap break-words font-sans text-[13.5px] leading-relaxed text-ink-soft">
-            {deliverables.plainText}
+            {activePlain}
           </pre>
         </div>
       )}
 
       <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-muted">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-success" aria-hidden />
-        HTML is sanitised server-side (allowlist tags + inline styles only), so pasting into Shopify, WooCommerce or
-        WordPress keeps the layout without scripts.
+        All 5 layouts use sanitised inline CSS (allowlist tags only), so pasting into Shopify, WooCommerce, Daraz or
+        WordPress preserves exact typography without scripts.
       </p>
     </div>
   );
@@ -308,12 +399,14 @@ function ContentBlock({
   title,
   icon,
   count,
+  copyValue,
   children,
   className,
 }: {
   title: string;
   icon: React.ReactNode;
   count?: number;
+  copyValue?: string;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -323,11 +416,14 @@ function ContentBlock({
         <span className="micro-label flex items-center gap-1.5 text-ink">
           {icon} {title}
         </span>
-        {typeof count === "number" && (
-          <span className="border border-ink/35 px-1.5 text-[10px] font-black leading-4 text-ink tabular-nums">
-            {count}
-          </span>
-        )}
+        <div className="flex items-center gap-1.5">
+          {typeof count === "number" && (
+            <span className="border border-ink/35 px-1.5 text-[10px] font-black leading-4 text-ink tabular-nums">
+              {count}
+            </span>
+          )}
+          {copyValue ? <InlineCopy text={copyValue} label={`Copy ${title}`} /> : null}
+        </div>
       </div>
       <div className="px-3 py-2.5">{children}</div>
     </div>
@@ -336,45 +432,55 @@ function ContentBlock({
 
 export function ContentPanel({ result }: { result: GenerationResult }) {
   const d = result.deliverables;
+  const keyFeatures = d.keyFeatures || [];
+  const whyChoose = d.whyChoose || [];
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <ContentBlock title="Highlights" icon={<Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden />} count={d.highlights.length}>
-          <div className="flex flex-wrap gap-1.5">
-            {d.highlights.map((highlight, index) => (
-              <span key={index} className="border border-ink bg-white px-2 py-0.5 text-xs font-bold text-ink">
-                ✓ {highlight}
-              </span>
-            ))}
-          </div>
+      {d.overview && (
+        <ContentBlock
+          title="Product overview"
+          icon={<FileText className="h-3.5 w-3.5 text-brand" aria-hidden />}
+          copyValue={d.overview}
+        >
+          <p className="text-[13.5px] leading-relaxed text-ink">{d.overview}</p>
         </ContentBlock>
+      )}
 
-        <ContentBlock title="Buyer questions answered" icon={<ListChecks className="h-3.5 w-3.5 text-brand" aria-hidden />} count={d.faq.length}>
-          <p className="text-xs leading-relaxed text-muted">
-            {d.faq.length
-              ? d.faq.map((item) => truncate(item.question, 70)).join(" · ")
-              : "No FAQ pairs generated for this listing."}
-          </p>
-        </ContentBlock>
-
-        <ContentBlock title="Benefit bullets" icon={<Quote className="h-3.5 w-3.5 text-brand" aria-hidden />} count={d.bullets.length}>
-          <ul className="space-y-2">
-            {d.bullets.map((bullet, index) => (
-              <li key={index} className="flex gap-2 text-[13px] leading-relaxed text-ink">
-                <span className="font-display text-xs font-bold text-brand">{String(index + 1).padStart(2, "0")}</span>
-                <span>{bullet}</span>
+      {keyFeatures.length > 0 && (
+        <ContentBlock
+          title="Key features"
+          icon={<Layers className="h-3.5 w-3.5 text-brand" aria-hidden />}
+          count={keyFeatures.length}
+          copyValue={keyFeatures.map((item) => `${item.title}: ${item.detail}`).join("\n\n")}
+        >
+          <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+            {keyFeatures.map((feature, index) => (
+              <li key={index} className="border border-ink/20 bg-paper/45 p-2.5">
+                <p className="flex items-baseline gap-1.5 text-xs font-black uppercase tracking-wide text-ink">
+                  <span className="font-mono text-[11px] text-brand">{String(index + 1).padStart(2, "0")}</span>
+                  <span>{feature.title}</span>
+                </p>
+                <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">{feature.detail}</p>
               </li>
             ))}
           </ul>
         </ContentBlock>
+      )}
 
-        <ContentBlock title="Specifications" icon={<Gauge className="h-3.5 w-3.5 text-brand" aria-hidden />} count={d.specs.length}>
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <ContentBlock
+          title={`Specifications of ${result.identity.productName}`}
+          icon={<Gauge className="h-3.5 w-3.5 text-brand" aria-hidden />}
+          count={d.specs.length}
+          copyValue={d.specs.map((spec) => `${spec.label}: ${spec.value}`).join("\n")}
+        >
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Product specifications">
             <table className="w-full border-collapse text-left">
               <tbody>
                 {d.specs.map((spec, index) => (
                   <tr key={index} className="border-b border-ink/10 last:border-0">
-                    <th scope="row" className="w-[40%] py-1.5 pr-2 align-top text-[11px] font-black uppercase tracking-wide text-muted">
+                    <th scope="row" className="w-[42%] py-1.5 pr-2 align-top text-[11px] font-black uppercase tracking-wide text-muted">
                       {spec.label}
                     </th>
                     <td className="py-1.5 text-[13px] font-semibold text-ink">{spec.value}</td>
@@ -385,7 +491,46 @@ export function ContentPanel({ result }: { result: GenerationResult }) {
           </div>
         </ContentBlock>
 
-        <ContentBlock title="In the box" icon={<Package className="h-3.5 w-3.5 text-brand" aria-hidden />} count={d.packageContents.length}>
+        <ContentBlock
+          title="Benefits & usability"
+          icon={<Quote className="h-3.5 w-3.5 text-brand" aria-hidden />}
+          count={d.bullets.length}
+          copyValue={d.bullets.map((b) => `• ${b}`).join("\n")}
+        >
+          <ul className="space-y-2">
+            {d.bullets.map((bullet, index) => (
+              <li key={index} className="flex gap-2 text-[13px] leading-relaxed text-ink">
+                <span className="font-display text-xs font-bold text-brand">{String(index + 1).padStart(2, "0")}</span>
+                <span>{bullet}</span>
+              </li>
+            ))}
+          </ul>
+        </ContentBlock>
+
+        {whyChoose.length > 0 && (
+          <ContentBlock
+            title="Why choose this product"
+            icon={<Award className="h-3.5 w-3.5 text-brand" aria-hidden />}
+            count={whyChoose.length}
+            copyValue={whyChoose.map((item) => `• ${item}`).join("\n")}
+          >
+            <ul className="space-y-1.5 text-[13px] leading-relaxed text-ink">
+              {whyChoose.map((item, index) => (
+                <li key={index} className="flex gap-2">
+                  <span className="font-bold text-success" aria-hidden>✓</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </ContentBlock>
+        )}
+
+        <ContentBlock
+          title="Packaging content"
+          icon={<Package className="h-3.5 w-3.5 text-brand" aria-hidden />}
+          count={d.packageContents.length}
+          copyValue={d.packageContents.join("\n")}
+        >
           <ul className="space-y-1.5 text-[13px] text-ink">
             {d.packageContents.map((item, index) => (
               <li key={index} className="flex gap-2">
@@ -396,7 +541,12 @@ export function ContentPanel({ result }: { result: GenerationResult }) {
           </ul>
         </ContentBlock>
 
-        <ContentBlock title="How to use" icon={<BookOpen className="h-3.5 w-3.5 text-brand" aria-hidden />} count={d.howToUse.length}>
+        <ContentBlock
+          title="How to use"
+          icon={<BookOpen className="h-3.5 w-3.5 text-brand" aria-hidden />}
+          count={d.howToUse.length}
+          copyValue={d.howToUse.map((step, i) => `${i + 1}. ${step}`).join("\n")}
+        >
           <ol className="space-y-1.5 text-[13px] text-ink">
             {d.howToUse.map((step, index) => (
               <li key={index} className="flex gap-2">
@@ -405,6 +555,21 @@ export function ContentPanel({ result }: { result: GenerationResult }) {
               </li>
             ))}
           </ol>
+        </ContentBlock>
+
+        <ContentBlock
+          title="Highlight chips"
+          icon={<Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden />}
+          count={d.highlights.length}
+          copyValue={d.highlights.join(" • ")}
+        >
+          <div className="flex flex-wrap gap-1.5">
+            {d.highlights.map((highlight, index) => (
+              <span key={index} className="border border-ink bg-white px-2 py-0.5 text-xs font-bold text-ink">
+                ✓ {highlight}
+              </span>
+            ))}
+          </div>
         </ContentBlock>
       </div>
 
