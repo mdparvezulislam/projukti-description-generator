@@ -319,14 +319,27 @@ function sectionLabels(
         specColValue: "বিবরণ",
       };
     }
+    if (isEnglishOnly) {
+      return {
+        keyFeatures: "Key Features:",
+        specsOf: `Specifications of ${productName}:`,
+        benefitsUsability: "Benefits & Usability:",
+        whyChoose: "Why Choose This Product:",
+        packaging: "Packaging Content:",
+        howToUse: "How to Use:",
+        storeTrust: `Ordering from ${brand}:`,
+        specColLabel: "Specification",
+        specColValue: "Details",
+      };
+    }
     return {
-      keyFeatures: "Key Features:",
-      specsOf: `Specifications of ${productName}:`,
-      benefitsUsability: "Benefits & Usability:",
-      whyChoose: "Why Choose This Product:",
-      packaging: "Packaging Content:",
-      howToUse: "How to Use:",
-      storeTrust: `Ordering from ${brand}:`,
+      keyFeatures: "Key Features (মূল বৈশিষ্ট্যসমূহ):",
+      specsOf: `Specifications of ${productName} (স্পেসিফিকেশন):`,
+      benefitsUsability: "Benefits & Usability (উপকারিতা ও ব্যবহারযোগ্যতা):",
+      whyChoose: "Why Choose This Product (কেন এই প্রোডাক্টটি বেছে নেবেন):",
+      packaging: "Packaging Content (প্যাকেজে যা যা থাকছে):",
+      howToUse: "How to Use (ব্যবহারবিধি):",
+      storeTrust: `${brand} ডেলিভারি ও অর্ডার নিশ্চয়তা:`,
       specColLabel: "Specification",
       specColValue: "Details",
     };
@@ -360,41 +373,81 @@ function sectionLabels(
   }
 
   if (layout === "spec-datasheet") {
+    if (isEnglishOnly) {
+      return {
+        keyFeatures: "Core Architecture & Key Features",
+        specsOf: `Technical Specifications — ${productName}`,
+        benefitsUsability: "Performance, Benefits & Usability",
+        whyChoose: "Why Choose This Model",
+        packaging: "In the Box (Packaging Content)",
+        howToUse: "Setup & Operating Guide",
+        storeTrust: `${brand} Dispatch & Delivery Assurance`,
+        specColLabel: "Parameter",
+        specColValue: "Verified Specification",
+      };
+    }
     return {
-      keyFeatures: isBanglaOnly ? "মূল প্রযুক্তিগত বৈশিষ্ট্য" : "Core Architecture & Key Features",
-      specsOf: isBanglaOnly ? `টেকনিক্যাল স্পেসিফিকেশন — ${productName}` : `Technical Specifications — ${productName}`,
-      benefitsUsability: isBanglaOnly ? "ব্যবহারযোগ্যতা ও পারফরম্যান্স" : "Performance, Benefits & Usability",
-      whyChoose: isBanglaOnly ? "কেন এই মডেলটি সেরা পছন্দ" : "Why Choose This Model",
-      packaging: isBanglaOnly ? "বক্স কনটেন্ট" : "In the Box (Packaging Content)",
-      howToUse: isBanglaOnly ? "সেটআপ ও ব্যবহার গাইড" : "Setup & Operating Guide",
-      storeTrust: isBanglaOnly ? `${brand} ডেলিভারি ও অ্যাসুরেন্স` : `${brand} Dispatch & Delivery Assurance`,
+      keyFeatures: isBanglaOnly ? "মূল প্রযুক্তিগত বৈশিষ্ট্য" : "মূল প্রযুক্তিগত বৈশিষ্ট্য (Key Features)",
+      specsOf: isBanglaOnly ? `টেকনিক্যাল স্পেসিফিকেশন — ${productName}` : `টেকনিক্যাল স্পেসিফিকেশন (Specifications — ${productName})`,
+      benefitsUsability: isBanglaOnly ? "ব্যবহারযোগ্যতা ও পারফরম্যান্স" : "ব্যবহারযোগ্যতা ও সুবিধা (Benefits & Usability)",
+      whyChoose: isBanglaOnly ? "কেন এই মডেলটি সেরা পছন্দ" : "কেন এই মডেলটি বেছে নেবেন (Why Choose This Model)",
+      packaging: isBanglaOnly ? "বক্স কনটেন্ট" : "বক্স কনটেন্ট (In the Box)",
+      howToUse: isBanglaOnly ? "সেটআপ ও ব্যবহার গাইড" : "সেটআপ ও ব্যবহার গাইড (Setup Guide)",
+      storeTrust: isBanglaOnly ? `${brand} ডেলিভারি ও অ্যাসুরেন্স` : `${brand} ডেলিভারি নিশ্চয়তা`,
       specColLabel: "Parameter",
-      specColValue: "Verified Specification",
+      specColValue: "Specification",
     };
   }
 
   if (layout === "story-landing") {
+    if (isEnglishOnly) {
+      return {
+        keyFeatures: "✨ Standout Key Features",
+        specsOf: `Verified Specifications of ${productName}`,
+        benefitsUsability: "Everyday Benefits & Usability",
+        whyChoose: "Why Smart Shoppers Choose This Product",
+        packaging: "Complete Packaging Content",
+        howToUse: "Quick Setup & Usage",
+        storeTrust: `Order Risk-Free from ${brand}`,
+        specColLabel: "Attribute",
+        specColValue: "Specification",
+      };
+    }
     return {
-      keyFeatures: isBanglaOnly ? "✨ প্রোডাক্টটির বিশেষ ফিচারসমূহ" : "✨ Standout Key Features",
-      specsOf: isBanglaOnly ? `যাচাইকৃত স্পেসিফিকেশন (${productName})` : `Verified Specifications of ${productName}`,
-      benefitsUsability: isBanglaOnly ? "প্রতিদিনের জীবনে যেভাবে কাজে লাগবে" : "Everyday Benefits & Usability",
-      whyChoose: isBanglaOnly ? "কেন স্মার্ট ক্রেতারা এটি বেছে নিচ্ছেন?" : "Why Smart Shoppers Choose This Product",
-      packaging: isBanglaOnly ? "প্যাকেজে যা যা পাচ্ছেন" : "Complete Packaging Content",
-      howToUse: isBanglaOnly ? "সহজ ব্যবহারবিধি" : "Quick Setup & Usage",
-      storeTrust: isBanglaOnly ? `${brand} থেকে নিশ্চিন্তে অর্ডার করুন` : `Order Risk-Free from ${brand}`,
+      keyFeatures: isBanglaOnly ? "✨ প্রোডাক্টটির বিশেষ ফিচারসমূহ" : "✨ বিশেষ ফিচারসমূহ (Standout Key Features)",
+      specsOf: isBanglaOnly ? `যাচাইকৃত স্পেসিফিকেশন (${productName})` : `যাচাইকৃত স্পেসিফিকেশন (Verified Specs)`,
+      benefitsUsability: isBanglaOnly ? "প্রতিদিনের জীবনে যেভাবে কাজে লাগবে" : "প্রতিদিনের উপকারিতা ও ব্যবহার (Benefits & Usability)",
+      whyChoose: isBanglaOnly ? "কেন স্মার্ট ক্রেতারা এটি বেছে নিচ্ছেন?" : "কেন স্মার্ট ক্রেতারা এটি বেছে নিচ্ছেন? (Why Choose)",
+      packaging: isBanglaOnly ? "প্যাকেজে যা যা পাচ্ছেন" : "প্যাকেজে যা যা পাচ্ছেন (Packaging Content)",
+      howToUse: isBanglaOnly ? "সহজ ব্যবহারবিধি" : "সহজ ব্যবহারবিধি (Quick Setup)",
+      storeTrust: isBanglaOnly ? `${brand} থেকে নিশ্চিন্তে অর্ডার করুন` : `${brand} থেকে নিশ্চিন্তে অর্ডার করুন`,
       specColLabel: "Attribute",
       specColValue: "Specification",
     };
   }
 
+  if (isEnglishOnly) {
+    return {
+      keyFeatures: "Key Features",
+      specsOf: `Specifications of ${productName}`,
+      benefitsUsability: "Benefits & Usability",
+      whyChoose: "Why Choose This Product",
+      packaging: "Packaging Content",
+      howToUse: "Care & Usage",
+      storeTrust: `Available at ${brand}`,
+      specColLabel: "Specification",
+      specColValue: "Value",
+    };
+  }
+
   return {
-    keyFeatures: isBanglaOnly ? "মূল বৈশিষ্ট্য" : "Key Features",
-    specsOf: isBanglaOnly ? `${productName} — স্পেসিফিকেশন` : `Specifications of ${productName}`,
-    benefitsUsability: isBanglaOnly ? "উপকারিতা ও ব্যবহার" : "Benefits & Usability",
-    whyChoose: isBanglaOnly ? "কেন এটি বেছে নেবেন" : "Why Choose This Product",
-    packaging: isBanglaOnly ? "প্যাকেজিং কনটেন্ট" : "Packaging Content",
-    howToUse: isBanglaOnly ? "ব্যবহার নির্দেশিকা" : "Care & Usage",
-    storeTrust: isBanglaOnly ? `${brand} সার্ভিস নোট` : `Available at ${brand}`,
+    keyFeatures: isBanglaOnly ? "মূল বৈশিষ্ট্য" : "মূল বৈশিষ্ট্য (Key Features)",
+    specsOf: isBanglaOnly ? `${productName} — স্পেসিফিকেশন` : `স্পেসিফিকেশন (Specifications of ${productName})`,
+    benefitsUsability: isBanglaOnly ? "উপকারিতা ও ব্যবহার" : "উপকারিতা ও ব্যবহারযোগ্যতা (Benefits & Usability)",
+    whyChoose: isBanglaOnly ? "কেন এটি বেছে নেবেন" : "কেন এই প্রোডাক্টটি বেছে নেবেন (Why Choose)",
+    packaging: isBanglaOnly ? "প্যাকেজিং কনটেন্ট" : "প্যাকেজিং কনটেন্ট (Packaging Content)",
+    howToUse: isBanglaOnly ? "ব্যবহার নির্দেশিকা" : "ব্যবহার নির্দেশিকা (Care & Usage)",
+    storeTrust: isBanglaOnly ? `${brand} সার্ভিস নোট` : `${brand} ডেলিভারি নোট`,
     specColLabel: "Specification",
     specColValue: "Value",
   };

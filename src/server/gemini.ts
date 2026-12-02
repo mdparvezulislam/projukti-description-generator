@@ -60,46 +60,50 @@ interface ClientLike {
 
 const PREFERENCES: Record<TaskKind, string[]> = {
   analyze: [
-    "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
-    "gemini-4-argon",
     "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-4-hydrogen",
   ],
   research: [
-    "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
-    "gemini-4-argon",
     "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-4-hydrogen",
   ],
   write: [
-    "gemini-4-hydrogen",
-    "gemini-4-argon",
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.7-flash",
+    "gemini-4-hydrogen",
+    "gemini-3.1-flash-lite",
   ],
   qc: [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-4-hydrogen",
     "gemini-3.8-flash",
+    "gemini-3.5-flash",
   ],
   refine: [
-    "gemini-4-hydrogen",
-    "gemini-4-argon",
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
     "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.7-flash",
+    "gemini-4-hydrogen",
   ],
 };
 
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const EXCLUDE_RE =
-  /(embedding|aqa|tts|image|veo|lyria|robotics|omni|nano-banana|gemma|imagen|antigravity|deep-research|genie|transcribe|computer-use|customtools)/i;
+  /(^gemini-(?:1\.5|2\.0|2\.5)-|embedding|aqa|tts|image|veo|lyria|robotics|omni|nano-banana|gemma|imagen|antigravity|deep-research|genie|transcribe|computer-use|customtools)/i;
 const catalogCache = new TtlCache<{ models: string[] | null }>(4, 10 * 60 * 1000);
 let groundingCooldownUntil = 0;
+const modelCooldownUntil = new Map<string, number>();
 
 let testClient: ClientLike | null = null;
 let cachedClient: { key: string; client: ClientLike } | null = null;
@@ -117,6 +121,7 @@ function createGenAiClient(apiKey: string): ClientLike {
 export function __setGeminiClientForTests(client: ClientLike | null): void {
   testClient = client;
   groundingCooldownUntil = 0;
+  modelCooldownUntil.clear();
   catalogCache.clear();
 }
 
@@ -124,6 +129,7 @@ export function __resetGemini(): void {
   testClient = null;
   cachedClient = null;
   groundingCooldownUntil = 0;
+  modelCooldownUntil.clear();
   catalogCache.clear();
 }
 
@@ -200,20 +206,35 @@ export async function resolveModel(
 
 async function buildChain(task: TaskKind, available: string[] | null): Promise<string[]> {
   const override = await modelOverride(task);
+  const now = Date.now();
+  const cooled: string[] = [];
   const chain: string[] = [];
-  if (override) chain.push(override);
+  const pushCandidate = (name: string) => {
+    if (chain.includes(name) || cooled.includes(name)) return;
+    if ((modelCooldownUntil.get(name) || 0) > now) {
+      cooled.push(name);
+    } else {
+      chain.push(name);
+    }
+  };
+
+  if (override) pushCandidate(override);
   for (const candidate of PREFERENCES[task]) {
     if (available && available.length && !available.includes(candidate)) continue;
-    if (!chain.includes(candidate)) chain.push(candidate);
+    pushCandidate(candidate);
   }
   if (available && available.length) {
     for (const name of available) {
-      if (chain.length >= 4) break;
-      if (/flash/i.test(name) && !chain.includes(name)) chain.push(name);
+      if (chain.length >= 6) break;
+      if (/flash/i.test(name)) pushCandidate(name);
     }
   }
+  for (const fallback of cooled) {
+    if (chain.length >= 6) break;
+    chain.push(fallback);
+  }
   if (!chain.length) chain.push(FALLBACK_MODEL);
-  return chain.slice(0, 4);
+  return chain.slice(0, 6);
 }
 
 interface RawResponse {
@@ -349,9 +370,9 @@ export async function generate(request: GeminiCallRequest): Promise<GeminiCallRe
   const startedTotal = Date.now();
 
   for (const grounding of modes) {
-    let abortGroundingTier = false;
+    let groundingQuotaFailures = 0;
     for (const model of chain) {
-      if (abortGroundingTier) break;
+      if (grounding && groundingQuotaFailures >= 2) break;
       for (let attempt = 0; attempt < (grounding ? 1 : 2); attempt += 1) {
         if (request.signal?.aborted) throw new AppError("ABORTED", "Cancelled");
         if (request.budgetMs && Date.now() - startedTotal > request.budgetMs) {
@@ -370,6 +391,7 @@ export async function generate(request: GeminiCallRequest): Promise<GeminiCallRe
               `Empty response from ${model}${response.promptFeedback?.blockReason ? ` (${response.promptFeedback.blockReason})` : ""}`
             );
           }
+          modelCooldownUntil.delete(model);
           const { sources, queries } = extractSources(response);
           log.info(
             `${request.task} · ${model}${grounding ? "+search" : ""} · ${ms}ms · ${text.length} chars · ${sources.length} sources`
@@ -388,18 +410,29 @@ export async function generate(request: GeminiCallRequest): Promise<GeminiCallRe
             throw new AppError("ABORTED", "Generation cancelled.");
           }
           const classified = classifyUpstreamError(error);
+          const errText = errorMessage(error);
           firstFailure = firstFailure || classified.message;
           lastError = error;
           log.warn(
             `${request.task} · ${model}${grounding ? "+search" : ""} attempt ${attempt + 1} failed: ${classified.message.slice(0, 240)}`
           );
-          if (grounding && /quota|429|RESOURCE_EXHAUSTED/i.test(errorMessage(error))) {
-            groundingCooldownUntil = Date.now() + 5 * 60 * 1000;
-            abortGroundingTier = true;
+          if (/quota|429|RESOURCE_EXHAUSTED/i.test(errText)) {
+            if (grounding) {
+              groundingQuotaFailures += 1;
+              if (groundingQuotaFailures >= 2) {
+                groundingCooldownUntil = Date.now() + 3 * 60 * 1000;
+              }
+            } else {
+              modelCooldownUntil.set(model, Date.now() + 3 * 60 * 1000);
+            }
             break;
           }
-          // Hop immediately to the next distinct model when a model reports 503/429 high demand.
-          if (/503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|timed out/i.test(errorMessage(error))) {
+          if (/503|UNAVAILABLE|timed out/i.test(errText)) {
+            modelCooldownUntil.set(model, Date.now() + 15_000);
+            if (!grounding && attempt === 0 && model === chain[chain.length - 1]) {
+              await abortableDelay(1200, request.signal);
+              continue;
+            }
             break;
           }
           if (!classified.retryable) break;
@@ -510,5 +543,6 @@ export function catalogSize(): number {
 
 export function invalidateCatalog(): void {
   groundingCooldownUntil = 0;
+  modelCooldownUntil.clear();
   catalogCache.clear();
 }

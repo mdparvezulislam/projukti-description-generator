@@ -23,8 +23,7 @@ const KNOWN_BRANDS = [
 const CATEGORY_HINTS: Array<{ match: RegExp; category: string; nouns: string[] }> = [
   { match: /(watch|smartwatch|wrist)/i, category: "Smartwatches", nouns: ["স্মার্টওয়াচ", "ঘড়ি"] },
   { match: /(earbuds?|earphone|headphone|tws|airpods?|speaker)/i, category: "Audio & Wearables", nouns: ["ইয়ারবাড", "অডিও ডিভাইস"] },
-  { match: /(charger|powerbank|power bank|cable|adapter|hub)/i, category: "Mobile Accessories", nouns: ["চার্জার", "অ্যাকসেসরিজ"] },
-  { match: /(lamp|light|bulb|led|projector)/i, category: "Home & Lighting", nouns: ["লাইট", "হোম ডেকোর"] },
+  { match: /(lamp|light|bulb|projector|lantern|chandelier)/i, category: "Home & Lighting", nouns: ["লাইট", "হোম ডেকোর"] },
   { match: /(fan|cooler|heater|ac\b|air condition)/i, category: "Home Appliances", nouns: ["হোম অ্যাপ্লায়েন্স", "কুলিং ডিভাইস"] },
   { match: /(blender|mixer|grinder|juicer|kettle|cooker|oven|toaster)/i, category: "Kitchen Appliances", nouns: ["কিচেন অ্যাপ্লায়েন্স", "রান্নাঘরের সরঞ্জাম"] },
   { match: /(trimmer|shaver|dryer|straightener|hair|beauty|skincare)/i, category: "Beauty & Personal Care", nouns: ["পার্সোনাল কেয়ার", "বিউটি টুল"] },
@@ -33,6 +32,7 @@ const CATEGORY_HINTS: Array<{ match: RegExp; category: string; nouns: string[] }
   { match: /(bike|cycle|gym|dumbbell|fitness|yoga|treadmill)/i, category: "Sports & Fitness", nouns: ["ফিটনেস আইটেম", "স্পোর্টস গিয়ার"] },
   { match: /(keyboard|mouse|monitor|laptop|pc\b|webcam)/i, category: "Computer Accessories", nouns: ["কম্পিউটার অ্যাকসেসরিজ", "গ্যাজেট"] },
   { match: /(router|wifi|network|sim)/i, category: "Networking", nouns: ["নেটওয়ার্কিং ডিভাইস", "গ্যাজেট"] },
+  { match: /(charger|powerbank|power bank|cable|adapter|hub)/i, category: "Mobile Accessories", nouns: ["চার্জার", "অ্যাকসেসরিজ"] },
 ];
 
 const COLOR_RE = /\b(black|white|blue|red|green|silver|gold|pink|grey|gray|navy|purple|orange|brown|multi[- ]?colou?r)\b/i;
@@ -50,22 +50,23 @@ export interface ParsedHints {
 }
 
 const NAME_STOPWORDS =
-  /^(with|w\/|having|includes?|inch|in|mah|bluetooth|bt|wireless|wired|rechargeable|usb|type-c|type|ipx?\d+|anc|enc|led|hd|fhd|4k|rgb|for|and|plus|model|pack|pcs?|black|white|blue|red|green|silver|gold|pink|grey|gray|navy|purple|orange|brown|2\.4g|5\.8g|version|original|premium)$/i;
+  /^(with|w\/|having|includes?|inch|mah|ipx?\d+|for|material|size|dimensions?|power|voltage)$/i;
 
 export function extractProductName(raw: string): string {
   const cleaned = raw.replace(/\s+/g, " ").trim();
   if (!cleaned) return "Premium Product";
-  const firstSegment = cleaned.split(/\n|\||;|,/)[0].trim();
+  const firstSegment = cleaned.split(/\n|\||;|—|–|,|\.\s+/)[0].trim();
   const words = firstSegment.split(" ");
   const picked: string[] = [];
-  for (const word of words) {
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
     const bare = word.replace(/[(),.:!]+$/g, "");
     if (picked.length >= 2 && NAME_STOPWORDS.test(bare)) break;
-    if (picked.length >= 8) break;
+    if (picked.length >= 9) break;
     picked.push(word);
   }
-  let name = picked.join(" ").replace(/[,;|.]+$/, "").trim() || firstSegment;
-  name = name.replace(/\s+\d+(?:\.\d+)?\s?(?:l|ml|kg|g|gb|tb|w|v|hz|mm|cm|inch|in|mah|hours?|h)\b.*$/i, "").trim();
+  let name = picked.join(" ").replace(/[,;|.:]+$/, "").trim() || firstSegment;
+  name = name.replace(/\s+\d+(?:\.\d+)?\s?(?:l|ml|kg|g|gb|tb|w|v|hz|mm|cm|inch|mah|hours?)\b.*$/i, "").trim();
   if (name === name.toLowerCase()) {
     name = name.replace(/\b\w/g, (char) => char.toUpperCase());
   }

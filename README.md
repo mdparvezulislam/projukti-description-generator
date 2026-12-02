@@ -31,14 +31,24 @@ Gemini API (`@google/genai`).
 
 ### Every generation includes
 
-- Long-form description (rich HTML + plain text)
-- SEO title, short title, meta title, meta description, slug
-- Focus keywords, tags, highlight chips
-- Specs table, package contents, how-to-use steps
+- Long-form description in **5 interchangeable layouts** (rich inline-styled HTML + plain text)
+- Overview, named **Key Features**, verified **Specifications**, **Benefits & Usability**, **Why Choose This Product**, **Packaging Content (`1 x …`)**, and **How to Use**
+- SEO title, short title, meta title, meta description, URL slug
+- Focus keywords, commerce tags, highlight chips
 - Buyer FAQs, image alt text
 - Facebook / Instagram / WhatsApp captions
-- Research sources with citations
-- Quality score and a check-by-check report
+- Google Search research sources with clickable citations
+- Deterministic + AI quality score and fact-safety report
+
+### Description design layouts
+
+1. **BD Marketplace Pro (`editorial-pro`, default)** — Title + Overview → Detailed Key Features → Specifications of Product → Benefits & Usability → Why Choose This Product → Packaging Content.
+2. **Classic Storefront (`classic-bilingual`)** — Accent callout headers, Key Features, Specifications table, Benefits, Packaging Content, How to Use, and Store COD Trust.
+3. **Technical Spec Matrix (`spec-datasheet`)** — Specs-first engineering table, At-a-Glance strip, Core Key Features, Usability, and Setup Guide.
+4. **Conversion Landing Copy (`story-landing`)** — Problem-to-outcome hook, Standout Key Features, Everyday Benefits, Verified Specs, and Doorstep Inspection CTA.
+5. **Clean Boutique Editorial (`minimal-clean`)** — Emoji-free minimalist editorial typography, Key Features, horizontal-rule Specifications, Benefits, and Care.
+
+Switch between all 5 layouts **live** inside the Result Workspace without re-running generation.
 
 ### Output languages
 

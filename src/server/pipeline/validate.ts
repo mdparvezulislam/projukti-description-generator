@@ -267,7 +267,18 @@ export function normalizeDeliverables(
     });
   }
   if (!deliverables.whyChoose || !deliverables.whyChoose.length) {
-    deliverables.whyChoose = deliverables.highlights.slice(0, 4);
+    deliverables.whyChoose =
+      request.languageMix === "english"
+        ? [
+            "Combines practical functionality and modern design for reliable everyday use",
+            "Simple, user-friendly setup suitable for home, workspace, or gifting",
+            `Checked before dispatch by ${brand} with nationwide cash on delivery`,
+          ]
+        : [
+            "কার্যকারিতা ও আধুনিক ডিজাইনের দারুণ সমন্বয়, প্রতিদিনের ব্যবহারে নির্ভরযোগ্য",
+            "সহজ সেটআপ ও আরামদায়ক ব্যবহার — বাসা, অফিস কিংবা উপহারের জন্য চমৎকার",
+            `${brand} থেকে কোয়ালিটি যাচাইকৃত ডেলিভারি এবং সারা বাংলাদেশে ক্যাশ অন ডেলিভারি সুবিধা`,
+          ];
   }
   if (!deliverables.packageContents.length) {
     deliverables.packageContents = [

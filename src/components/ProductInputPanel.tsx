@@ -227,25 +227,25 @@ export function ProductInputPanel({
                   <label
                     htmlFor={radioId}
                     className={cx(
-                      "flex min-h-11 cursor-pointer items-center justify-between gap-2 border-2 px-2.5 py-2 transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-1",
+                      "flex min-h-[52px] cursor-pointer flex-col justify-between gap-1 border-2 px-2.5 py-2 transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-1",
                       active
                         ? "border-ink bg-ink text-white shadow-[2px_2px_0_0_#c2410c]"
                         : "border-ink/40 bg-white text-ink hover:border-ink hover:bg-brand-soft/40"
                     )}
                   >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      {active && <Check className="h-3.5 w-3.5 flex-shrink-0 text-brand-bright" aria-hidden />}
-                      <span className="truncate text-[11px] font-black uppercase tracking-[0.04em]">
-                        {layout.shortLabel}
+                    <span className="flex w-full items-center justify-between gap-1.5">
+                      <span
+                        className={cx(
+                          "border px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider leading-none",
+                          active ? "border-brand-bright/60 bg-brand text-white" : "border-ink/25 bg-paper text-muted"
+                        )}
+                      >
+                        {layout.badge}
                       </span>
+                      {active && <Check className="h-3.5 w-3.5 flex-shrink-0 text-brand-bright" aria-hidden />}
                     </span>
-                    <span
-                      className={cx(
-                        "flex-shrink-0 border px-1.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider",
-                        active ? "border-brand-bright/60 bg-brand text-white" : "border-ink/25 bg-paper text-muted"
-                      )}
-                    >
-                      {layout.badge}
+                    <span className="text-[11px] font-black uppercase leading-snug tracking-[0.04em]">
+                      {layout.shortLabel}
                     </span>
                   </label>
                 </div>
