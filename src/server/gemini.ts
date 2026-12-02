@@ -62,38 +62,39 @@ const PREFERENCES: Record<TaskKind, string[]> = {
   analyze: [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-3.5-flash",
     "gemini-3.8-flash",
+    "gemini-3.5-flash",
     "gemini-3.7-flash",
     "gemini-4-hydrogen",
   ],
   research: [
     "gemini-3.5-flash-lite",
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
     "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
     "gemini-3.7-flash",
     "gemini-4-hydrogen",
   ],
   write: [
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
     "gemini-3.5-flash-lite",
-    "gemini-3.7-flash",
-    "gemini-4-hydrogen",
     "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+    "gemini-4-hydrogen",
   ],
   qc: [
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-3.5-flash",
     "gemini-3.8-flash",
+    "gemini-3.5-flash",
   ],
   refine: [
-    "gemini-3.5-flash",
-    "gemini-3.8-flash",
     "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
     "gemini-3.7-flash",
+    "gemini-3.5-flash",
     "gemini-4-hydrogen",
   ],
 };
@@ -317,7 +318,7 @@ async function callOnce(
 ): Promise<{ response: RawResponse; ms: number }> {
   const controller = new AbortController();
   let timedOut = false;
-  const timeoutMs = request.timeoutMs ?? 28_000;
+  const timeoutMs = request.timeoutMs ?? 20_000;
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();

@@ -363,7 +363,7 @@ FIELD-BY-FIELD DELIVERABLE REQUIREMENTS:
 - whyChoose: "Why Choose This Product" items (${isBanglaProse ? "প্রতিটি পয়েন্ট অবশ্যই সাবলীল বাংলা লিপিতে লিখুন!" : "in crisp English"}).
 - packageContents: Confirmed box items formatted as "1 x [Item]" (${request.languageMix === "bangla" ? "যেমন: 1 x রিচার্জেবল ডেস্ক ল্যাম্প" : "e.g., 1 x Rechargeable Desk Lamp"}).
 - howToUse: Clear step-by-step usage instructions (${isBanglaProse ? "অবশ্যই বাংলা লিপিতে লিখুন!" : "in crisp English"}).
-- closingCta: 1–2 sentences mentioning "${request.brand}", nationwide Cash on Delivery, and parcel inspection, written in the exact ${request.tone.toUpperCase()} tone (${isBanglaProse ? "অবশ্যই বাংলা লিপিতে লিখুন!" : "in English"}).
+- closingCta: 1–2 sentences mentioning "${request.brand}" (keep "${request.brand}" in its exact original spelling, never transliterate the store name!), nationwide Cash on Delivery, and parcel inspection, written in the exact ${request.tone.toUpperCase()} tone (${isBanglaProse ? "অবশ্যই বাংলা লিপিতে লিখুন, শুধু স্টোরের নাম " + request.brand + " ইংরেজিতেই রাখুন!" : "in English"}).
 - highlights: 4–6 short 2–5 word chips (${request.languageMix === "bangla" ? "বাংলায়" : "in English"}).
 - focusKeywords: 4–6 search phrases.
 - tags: 7–12 commerce tags.

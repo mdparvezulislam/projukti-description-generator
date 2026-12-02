@@ -41,6 +41,13 @@ function cleanList(values: unknown, maxItems: number, maxLength = 300): string[]
   );
 }
 
+function canonicalSpecKey(label: string): string {
+  const normalized = label.trim().toLowerCase().replace(/\s+/g, " ");
+  if (normalized === "colour") return "color";
+  if (normalized === "size" || normalized === "dimensions" || normalized === "size / dimensions") return "dimensions";
+  return normalized;
+}
+
 function cleanSpecs(values: unknown, maxItems = 18): SpecItem[] {
   if (!Array.isArray(values)) return [];
   const items: SpecItem[] = [];
@@ -51,7 +58,7 @@ function cleanSpecs(values: unknown, maxItems = 18): SpecItem[] {
     if (!label || !value) continue;
     items.push({ label, value });
   }
-  return uniqueBy(items, (item) => item.label).slice(0, maxItems);
+  return uniqueBy(items, (item) => canonicalSpecKey(item.label)).slice(0, maxItems);
 }
 
 function cleanKeyFeatures(values: unknown, maxItems = 8): FeatureItem[] {

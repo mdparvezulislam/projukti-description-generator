@@ -254,8 +254,8 @@ export function GenerationProgress({
 
         <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-muted">
           <Globe className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-brand" aria-hidden />
-          The agent searches Google, reads the strongest sources, then writes and audits the listing. Typical live run:
-          20–60s.
+          The agent analyses your product, verifies real specifications, then writes and audits the listing. Typical
+          live run: 10–18s.
         </p>
       </div>
     </Card>
