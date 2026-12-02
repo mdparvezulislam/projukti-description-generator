@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bookmark,
@@ -22,8 +22,13 @@ import {
   Target,
   Wand2,
 } from "lucide-react";
-import type { GenerationResult } from "../types";
-import { getLayoutMeta } from "../lib/layouts";
+import type { DescriptionLayout, GenerationRequestInputs, GenerationResult } from "../types";
+import {
+  getLayoutMeta,
+  renderDescriptionLayoutHtml,
+  renderDescriptionLayoutPlainText,
+} from "../lib/layouts";
+import { LANGUAGE_MIXES, LENGTHS, TONES } from "../lib/storage";
 import { copyToClipboard, copyText } from "../lib/clipboard";
 import {
   downloadText,
@@ -77,6 +82,9 @@ export function ResultWorkspace({
   onRefine,
   refining,
   refineDisabled,
+  activeLayout,
+  onLayoutChange,
+  pendingStyle,
 }: {
   result: GenerationResult;
   isSaved: boolean;
@@ -86,12 +94,72 @@ export function ResultWorkspace({
   onRefine: (instruction: string) => Promise<void>;
   refining: boolean;
   refineDisabled?: boolean;
+  activeLayout?: DescriptionLayout;
+  onLayoutChange?: (layout: DescriptionLayout) => void;
+  pendingStyle?: Pick<GenerationRequestInputs, "brand" | "tone" | "length" | "languageMix">;
 }) {
   const [tab, setTab] = useState("description");
   const [refineInput, setRefineInput] = useState("");
+  const generatedLayout: DescriptionLayout = result.input.layoutStyle || "editorial-pro";
+  const [localLayout, setLocalLayout] = useState<DescriptionLayout>(generatedLayout);
   const exportDetailsRef = useRef<HTMLDetailsElement>(null);
   const toast = useToast();
   const { deliverables: d, quality, meta, identity, research } = result;
+
+  useEffect(() => {
+    setLocalLayout(result.input.layoutStyle || "editorial-pro");
+  }, [result.id, result.input.layoutStyle]);
+
+  const effectiveLayout: DescriptionLayout = activeLayout || localLayout;
+  const handleLayoutSwitch = (next: DescriptionLayout) => {
+    setLocalLayout(next);
+    onLayoutChange?.(next);
+  };
+
+  const canRerenderLayout = Boolean(d.keyFeatures && d.keyFeatures.length);
+  const effectiveResult = useMemo<GenerationResult>(() => {
+    if (effectiveLayout === generatedLayout && d.formattedHtml) return result;
+    if (!canRerenderLayout) return result;
+    const formattedHtml = renderDescriptionLayoutHtml(
+      d,
+      identity,
+      { brand: result.input.brand, languageMix: result.input.languageMix, tone: result.input.tone },
+      effectiveLayout
+    );
+    const plainText = renderDescriptionLayoutPlainText(
+      d,
+      identity,
+      { brand: result.input.brand, languageMix: result.input.languageMix, tone: result.input.tone },
+      effectiveLayout
+    );
+    return {
+      ...result,
+      input: { ...result.input, layoutStyle: effectiveLayout },
+      deliverables: { ...d, formattedHtml, plainText },
+    };
+  }, [canRerenderLayout, d, effectiveLayout, generatedLayout, identity, result]);
+
+  const styleChanges = useMemo(() => {
+    if (!pendingStyle) return [];
+    const diffs: string[] = [];
+    if (pendingStyle.languageMix !== result.input.languageMix) {
+      const label = LANGUAGE_MIXES.find((m) => m.value === pendingStyle.languageMix)?.label || pendingStyle.languageMix;
+      diffs.push(`Language → ${label}`);
+    }
+    if (pendingStyle.tone !== result.input.tone) {
+      const label = TONES.find((t) => t.value === pendingStyle.tone)?.label || pendingStyle.tone;
+      diffs.push(`Tone → ${label}`);
+    }
+    if (pendingStyle.length !== result.input.length) {
+      const label = LENGTHS.find((l) => l.value === pendingStyle.length)?.label || pendingStyle.length;
+      diffs.push(`Length → ${label}`);
+    }
+    const nextBrand = pendingStyle.brand.trim();
+    if (nextBrand && nextBrand !== result.input.brand) {
+      diffs.push(`Brand → ${nextBrand}`);
+    }
+    return diffs;
+  }, [pendingStyle, result.input.brand, result.input.languageMix, result.input.length, result.input.tone]);
 
   const tabs: TabItem[] = useMemo(
     () => [
@@ -107,18 +175,21 @@ export function ResultWorkspace({
 
   const exportFile = (format: "html" | "json" | "md" | "csv") => {
     const base = safeFilename(d.slug || identity.productName);
-    if (format === "html") downloadText(`${base}.html`, resultToHtmlDocument(result), "text/html");
-    if (format === "json") downloadText(`${base}.json`, resultToJson(result), "application/json");
-    if (format === "md") downloadText(`${base}.md`, resultToMarkdown(result), "text/markdown");
-    if (format === "csv") downloadText(`${base}.csv`, resultToCsv(result), "text/csv");
+    if (format === "html") downloadText(`${base}.html`, resultToHtmlDocument(effectiveResult), "text/html");
+    if (format === "json") downloadText(`${base}.json`, resultToJson(effectiveResult), "application/json");
+    if (format === "md") downloadText(`${base}.md`, resultToMarkdown(effectiveResult), "text/markdown");
+    if (format === "csv") downloadText(`${base}.csv`, resultToCsv(effectiveResult), "text/csv");
     if (exportDetailsRef.current) exportDetailsRef.current.open = false;
-    toast(`Downloaded ${format.toUpperCase()} file.`, "success");
+    toast(`Downloaded ${format.toUpperCase()} (${getLayoutMeta(effectiveLayout).shortLabel}).`, "success");
   };
 
   const copyRich = async () => {
-    const ok = await copyToClipboard(d.formattedHtml, d.plainText);
+    const ok = await copyToClipboard(
+      effectiveResult.deliverables.formattedHtml,
+      effectiveResult.deliverables.plainText
+    );
     toast(
-      ok ? "Formatted listing copied — paste it into your store editor." : "Clipboard blocked by the browser.",
+      ok ? `Copied ${getLayoutMeta(effectiveLayout).shortLabel} formatted listing.` : "Clipboard blocked by the browser.",
       ok ? "success" : "error"
     );
   };
@@ -132,6 +203,26 @@ export function ResultWorkspace({
 
   return (
     <div id="result-workspace" className="animate-fade-up space-y-4">
+      {styleChanges.length > 0 && (
+        <div className="flex flex-col gap-2.5 border-2 border-ink bg-brand-soft px-4 py-3 shadow-hard-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="micro-label text-brand-dark">Form style updated</p>
+            <p className="mt-0.5 text-xs font-bold leading-snug text-ink">
+              {styleChanges.join(" · ")} — regenerate to rewrite the copy with these settings.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="brand"
+            onClick={onRegenerate}
+            icon={<Sparkles className="h-3.5 w-3.5" aria-hidden />}
+            className="flex-shrink-0"
+          >
+            Apply &amp; regenerate
+          </Button>
+        </div>
+      )}
+
       <Card brandShadow className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-ink px-4 py-2.5 text-white">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -176,7 +267,8 @@ export function ResultWorkspace({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge tone="brand">{result.input.brand}</Badge>
-              <Badge tone="ink">{getLayoutMeta(result.input.layoutStyle).shortLabel}</Badge>
+              <Badge tone="ink">{getLayoutMeta(effectiveLayout).shortLabel}</Badge>
+              <Badge tone="neutral">{result.input.tone} tone</Badge>
               <Badge tone="outline">{identity.category}</Badge>
               {identity.model && <Badge tone="neutral">Model {identity.model}</Badge>}
               {identity.brand && <Badge tone="neutral">{identity.brand}</Badge>}
@@ -245,8 +337,8 @@ export function ResultWorkspace({
             <Button variant="brand" size="sm" onClick={copyRich} icon={<Sparkles className="h-3.5 w-3.5" aria-hidden />}>
               Copy formatted
             </Button>
-            <CopyButton text={d.plainText} label="Plain text" copiedLabel="Copied plain" />
-            <CopyButton text={d.formattedHtml} label="Copy HTML" copiedLabel="Copied HTML" />
+            <CopyButton text={effectiveResult.deliverables.plainText} label="Plain text" copiedLabel="Copied plain" />
+            <CopyButton text={effectiveResult.deliverables.formattedHtml} label="Copy HTML" copiedLabel="Copied HTML" />
             <Button
               size="sm"
               variant="secondary"
@@ -301,12 +393,18 @@ export function ResultWorkspace({
           </div>
         )}
         <div role="tabpanel" id={`result-tabs-panel-${tab}`} aria-labelledby={`result-tabs-tab-${tab}`}>
-          {tab === "description" && <DescriptionPanel result={result} />}
-          {tab === "seo" && <SeoPanel result={result} />}
-          {tab === "content" && <ContentPanel result={result} />}
-          {tab === "research" && <ResearchPanel result={result} />}
-          {tab === "quality" && <QualityPanel result={result} />}
-          {tab === "json" && <JsonPanel result={result} />}
+          {tab === "description" && (
+            <DescriptionPanel
+              result={result}
+              activeLayout={effectiveLayout}
+              onLayoutChange={handleLayoutSwitch}
+            />
+          )}
+          {tab === "seo" && <SeoPanel result={effectiveResult} />}
+          {tab === "content" && <ContentPanel result={effectiveResult} />}
+          {tab === "research" && <ResearchPanel result={effectiveResult} />}
+          {tab === "quality" && <QualityPanel result={effectiveResult} />}
+          {tab === "json" && <JsonPanel result={effectiveResult} />}
         </div>
       </Card>
 

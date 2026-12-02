@@ -431,6 +431,9 @@ export async function updateLibraryItem(
     if (d.whyChoose) {
       d.whyChoose = d.whyChoose.map((value) => replaceBrand(value, oldBrands, newBrand));
     }
+    if (d.closingCta) {
+      d.closingCta = replaceBrand(d.closingCta, oldBrands, newBrand);
+    }
     d.packageContents = d.packageContents.map((value) => replaceBrand(value, oldBrands, newBrand));
     d.howToUse = d.howToUse.map((value) => replaceBrand(value, oldBrands, newBrand));
     d.tags = d.tags.map((value) => replaceBrand(value, oldBrands, newBrand));

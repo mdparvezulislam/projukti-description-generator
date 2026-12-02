@@ -12,7 +12,7 @@ import { deepReadPrompt, researchPrompt } from "../prompts";
 import { asStringArray, cleanText } from "../lib/clean";
 import { domainOf, truncate } from "../lib/text";
 import { extractPage, safeFetchText } from "../lib/safeFetch";
-import { maxDeepReadPages } from "../config";
+import { isDeepReadEnabled, maxDeepReadPages } from "../config";
 import { uniqueBy } from "./validate";
 import { stageReporter, type ProgressFn } from "./types";
 
@@ -136,7 +136,7 @@ async function deepReadSources(
   const fetched = await mapLimit(candidates, 2, async (source) => {
     if (signal?.aborted) return null;
     try {
-      const result = await safeFetchText(source.url, { timeoutMs: 9000, maxBytes: 650_000, signal });
+      const result = await safeFetchText(source.url, { timeoutMs: 4500, maxBytes: 450_000, signal });
       if (result.status >= 400) return null;
       const page = extractPage(result.text, result.finalUrl);
       if (page.text.length < 400) return null;
@@ -161,9 +161,9 @@ async function deepReadSources(
       systemInstruction: prompt.system,
       schema: deepReadSchema,
       temperature: 0.1,
-      maxOutputTokens: 4000,
-      timeoutMs: 45_000,
-      budgetMs: 55_000,
+      maxOutputTokens: 2400,
+      timeoutMs: 22_000,
+      budgetMs: 32_000,
       signal,
     });
     const data = extractJson<{
@@ -233,30 +233,30 @@ export async function runResearch(input: ResearchInput): Promise<ResearchOutput>
       systemInstruction: prompt.system,
       grounding: true,
       schema: researchSchema,
-      temperature: 0.4,
-      maxOutputTokens: 6000,
-      timeoutMs: 70_000,
-      budgetMs: 90_000,
+      temperature: 0.25,
+      maxOutputTokens: 3200,
+      timeoutMs: 28_000,
+      budgetMs: 48_000,
       signal: input.signal,
     });
     try {
       parsed = extractJson<Record<string, unknown>>(call.text);
     } catch {
-      progress.progress("Search finished — asking Gemini to structure the findings…");
+      progress.progress("Search finished — structuring findings…");
       call = await generate({
         task: "research",
         parts: [
           { text: prompt.user },
           {
-            text: `Previous answer was not valid JSON. Convert it into the JSON schema exactly. Previous answer:\n${call.text.slice(0, 10000)}`,
+            text: `Convert your previous research into valid JSON matching the exact schema keys only:\n${call.text.slice(0, 8000)}`,
           },
         ],
         systemInstruction: prompt.system,
         schema: researchSchema,
-        temperature: 0.15,
-        maxOutputTokens: 5000,
-        timeoutMs: 50_000,
-        budgetMs: 65_000,
+        temperature: 0.1,
+        maxOutputTokens: 2800,
+        timeoutMs: 22_000,
+        budgetMs: 34_000,
         signal: input.signal,
       });
       parsed = extractJson<Record<string, unknown>>(call.text);
@@ -336,9 +336,10 @@ export async function runResearch(input: ResearchInput): Promise<ResearchOutput>
   let deepReadMs = 0;
   let deepReadTokens = { input: 0, output: 0 };
 
-  if (input.deepResearch) {
+  const alreadyRich = research.commonSpecs.length >= 6 && research.verifiedFacts.length >= 5;
+  if (input.deepResearch && (await isDeepReadEnabled()) && sources.length > 0 && !alreadyRich) {
     const deepReporter = stageReporter(input.onProgress, "deepread");
-    deepReporter.start("Deep-reading the top sources for verified specs…");
+    deepReporter.start("Deep-reading top source pages for additional specs…");
     const deep = await deepReadSources(input.identity, sources, input.signal, deepReporter);
     if (deep) {
       deepReadModel = deep.model;

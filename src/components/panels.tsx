@@ -80,87 +80,89 @@ function InlineCopy({ text, label = "Copy" }: { text: string; label?: string }) 
 
 /* ── Description ──────────────────────────────────────────────────────── */
 
-export function DescriptionPanel({ result }: { result: GenerationResult }) {
+export function DescriptionPanel({
+  result,
+  activeLayout,
+  onLayoutChange,
+}: {
+  result: GenerationResult;
+  activeLayout?: DescriptionLayout;
+  onLayoutChange?: (layout: DescriptionLayout) => void;
+}) {
   const [view, setView] = useState<"preview" | "html" | "plain">("preview");
-  const [layoutView, setLayoutView] = useState<"generated" | DescriptionLayout>("generated");
+  const generatedLayout: DescriptionLayout = result.input.layoutStyle || "editorial-pro";
+  const [internalLayout, setInternalLayout] = useState<DescriptionLayout>(generatedLayout);
   const { deliverables, identity, input } = result;
-  const generatedLayoutMeta = getLayoutMeta(input.layoutStyle);
 
   useEffect(() => {
-    setLayoutView("generated");
-  }, [result.id, deliverables.formattedHtml]);
+    setInternalLayout(result.input.layoutStyle || "editorial-pro");
+  }, [result.id, result.input.layoutStyle, deliverables.formattedHtml]);
+
+  const currentLayout: DescriptionLayout = activeLayout || internalLayout;
+  const setLayout = (next: DescriptionLayout) => {
+    setInternalLayout(next);
+    onLayoutChange?.(next);
+  };
+
+  const canRerender = Boolean(deliverables.keyFeatures && deliverables.keyFeatures.length);
 
   const activeHtml = useMemo(() => {
-    if (layoutView === "generated") return deliverables.formattedHtml;
+    if (currentLayout === generatedLayout && !canRerender) return deliverables.formattedHtml;
+    if (currentLayout === generatedLayout && deliverables.formattedHtml) return deliverables.formattedHtml;
     return renderDescriptionLayoutHtml(
       deliverables,
       identity,
-      { brand: input.brand, languageMix: input.languageMix },
-      layoutView
+      { brand: input.brand, languageMix: input.languageMix, tone: input.tone },
+      currentLayout
     );
-  }, [deliverables, identity, input.brand, input.languageMix, layoutView]);
+  }, [canRerender, currentLayout, deliverables, generatedLayout, identity, input.brand, input.languageMix, input.tone]);
 
   const activePlain = useMemo(() => {
-    if (layoutView === "generated") return deliverables.plainText;
+    if (currentLayout === generatedLayout && !canRerender) return deliverables.plainText;
+    if (currentLayout === generatedLayout && deliverables.plainText) return deliverables.plainText;
     return renderDescriptionLayoutPlainText(
       deliverables,
       identity,
-      { brand: input.brand, languageMix: input.languageMix },
-      layoutView
+      { brand: input.brand, languageMix: input.languageMix, tone: input.tone },
+      currentLayout
     );
-  }, [deliverables, identity, input.brand, input.languageMix, layoutView]);
+  }, [canRerender, currentLayout, deliverables, generatedLayout, identity, input.brand, input.languageMix, input.tone]);
 
-  const activeLayoutMeta = layoutView === "generated" ? generatedLayoutMeta : getLayoutMeta(layoutView);
+  const activeLayoutMeta = getLayoutMeta(currentLayout);
 
   return (
     <div className="space-y-3">
       <div className="border-2 border-ink bg-paper p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="micro-label flex items-center gap-1.5 text-ink">
-            <LayoutTemplate className="h-3.5 w-3.5 text-brand" aria-hidden /> Live description layout switcher
+            <LayoutTemplate className="h-3.5 w-3.5 text-brand" aria-hidden /> Description design layout
           </span>
           <span className="text-[10.5px] font-bold uppercase tracking-wide text-muted">
-            {layoutView === "generated"
-              ? `AI original (${generatedLayoutMeta.shortLabel})`
-              : `Switched to ${activeLayoutMeta.shortLabel}`}
+            Active: {activeLayoutMeta.label}
           </span>
         </div>
         <div
           role="radiogroup"
-          aria-label="Preview description design layout"
+          aria-label="Select description design layout"
           className="no-scrollbar mt-2 flex max-w-full gap-1.5 overflow-x-auto pb-0.5"
         >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={layoutView === "generated"}
-            onClick={() => setLayoutView("generated")}
-            className={cx(
-              "inline-flex min-h-9 flex-none items-center gap-1.5 border-2 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide transition-colors",
-              layoutView === "generated"
-                ? "border-ink bg-ink text-white shadow-[2px_2px_0_0_#c2410c]"
-                : "border-ink/40 bg-white text-ink hover:border-ink hover:bg-brand-soft"
-            )}
-          >
-            <Sparkles className="h-3 w-3 text-brand-bright" aria-hidden />
-            <span>AI Original ({generatedLayoutMeta.shortLabel})</span>
-          </button>
           {LAYOUT_OPTIONS.map((option) => {
-            const active = layoutView === option.value;
+            const active = currentLayout === option.value;
             return (
               <button
                 key={option.value}
                 type="button"
                 role="radio"
                 aria-checked={active}
-                onClick={() => setLayoutView(option.value)}
+                onClick={() => setLayout(option.value)}
                 className={cx(
                   "inline-flex min-h-9 flex-none items-center gap-1.5 border-2 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wide transition-colors",
                   active
-                    ? "border-ink bg-brand text-white shadow-hard-xs"
-                    : "border-ink/35 bg-white text-ink hover:border-ink hover:bg-white"
+                    ? "border-ink bg-ink text-white shadow-[2px_2px_0_0_#c2410c]"
+                    : "border-ink/35 bg-white text-ink hover:border-ink hover:bg-brand-soft"
                 )}
               >
+                {active && <Check className="h-3 w-3 text-brand-bright" aria-hidden />}
                 <span>{option.shortLabel}</span>
               </button>
             );

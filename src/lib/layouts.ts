@@ -5,6 +5,7 @@ import type {
   GenerationRequestInputs,
   LanguageMix,
   ProductIdentity,
+  Tone,
 } from "../types";
 
 export interface LayoutMeta {
@@ -274,14 +275,22 @@ function deriveWhyChoose(deliverables: Deliverables, brand: string, mix: Languag
       ];
 }
 
-function closingAssurance(brand: string, mix: LanguageMix): string {
+function deriveClosingCta(deliverables: Deliverables, brand: string, mix: LanguageMix): string {
+  if (deliverables.closingCta && deliverables.closingCta.trim()) {
+    return deliverables.closingCta.trim();
+  }
   if (mix === "english") {
     return `Order from ${brand} with cash on delivery across Bangladesh — inspect your parcel upon delivery with complete peace of mind.`;
   }
   if (mix === "bangla") {
     return `${brand} থেকে সারা বাংলাদেশে ক্যাশ অন ডেলিভারি সুবিধায় অর্ডার করুন — ডেলিভারির সময় প্যাকেজ দেখে ও যাচাই করে রিসিভ করার সুবিধা রয়েছে।`;
   }
-  return `Order with confidence from ${brand} — সারা বাংলাদেশে Cash on Delivery এবং ডেলিভারির সময় প্রোডাক্ট যাচাই করে নেওয়ার সুবিধা রয়েছে।`;
+  return `${brand} থেকে নিশ্চিন্তে অর্ডার করুন — সারা বাংলাদেশে Cash on Delivery এবং ডেলিভারির সময় প্রোডাক্ট যাচাই করে নেওয়ার সুবিধা রয়েছে।`;
+}
+
+function stripLeadingEmoji(label: string, tone?: Tone): string {
+  if (tone !== "professional" && tone !== "luxury") return label;
+  return label.replace(/^[🔥⚙️✨🏆📦📖✅]+\s*/u, "");
 }
 
 interface SectionLabels {
@@ -456,14 +465,24 @@ function sectionLabels(
 export function renderDescriptionLayoutHtml(
   deliverables: Deliverables,
   identity: ProductIdentity,
-  input: Pick<GenerationRequestInputs, "brand" | "languageMix">,
+  input: Pick<GenerationRequestInputs, "brand" | "languageMix"> & { tone?: Tone },
   layout: DescriptionLayout = "editorial-pro"
 ): string {
   const theme = LAYOUT_THEMES[layout] || LAYOUT_THEMES["editorial-pro"];
   const productName = identity.productName || deliverables.shortTitle || "Product";
   const brand = input.brand || "Projukti";
   const mix = input.languageMix || "60-40";
-  const labels = sectionLabels(layout, productName, brand, mix);
+  const rawLabels = sectionLabels(layout, productName, brand, mix);
+  const labels: SectionLabels = {
+    ...rawLabels,
+    keyFeatures: stripLeadingEmoji(rawLabels.keyFeatures, input.tone),
+    specsOf: stripLeadingEmoji(rawLabels.specsOf, input.tone),
+    benefitsUsability: stripLeadingEmoji(rawLabels.benefitsUsability, input.tone),
+    whyChoose: stripLeadingEmoji(rawLabels.whyChoose, input.tone),
+    packaging: stripLeadingEmoji(rawLabels.packaging, input.tone),
+    howToUse: stripLeadingEmoji(rawLabels.howToUse, input.tone),
+    storeTrust: stripLeadingEmoji(rawLabels.storeTrust, input.tone),
+  };
 
   const overview = deriveOverview(deliverables, productName, brand, mix);
   const features = deriveKeyFeatures(deliverables);
@@ -472,7 +491,7 @@ export function renderDescriptionLayoutHtml(
   const specs = deliverables.specs;
   const packages = deliverables.packageContents.map(formatPackageLine).filter(Boolean);
   const steps = deliverables.howToUse;
-  const assurance = closingAssurance(brand, mix);
+  const assurance = deriveClosingCta(deliverables, brand, mix);
 
   const featureItemsHtml = features
     .map(
@@ -611,19 +630,29 @@ ${specs.map((spec) => `<tr><td style="${theme.td}"><strong>${escapeHtml(spec.lab
 export function renderDescriptionLayoutPlainText(
   deliverables: Deliverables,
   identity: ProductIdentity,
-  input: Pick<GenerationRequestInputs, "brand" | "languageMix">,
+  input: Pick<GenerationRequestInputs, "brand" | "languageMix"> & { tone?: Tone },
   layout: DescriptionLayout = "editorial-pro"
 ): string {
   const productName = identity.productName || deliverables.shortTitle || "Product";
   const brand = input.brand || "Projukti";
   const mix = input.languageMix || "60-40";
-  const labels = sectionLabels(layout, productName, brand, mix);
+  const rawLabels = sectionLabels(layout, productName, brand, mix);
+  const labels: SectionLabels = {
+    ...rawLabels,
+    keyFeatures: stripLeadingEmoji(rawLabels.keyFeatures, input.tone),
+    specsOf: stripLeadingEmoji(rawLabels.specsOf, input.tone),
+    benefitsUsability: stripLeadingEmoji(rawLabels.benefitsUsability, input.tone),
+    whyChoose: stripLeadingEmoji(rawLabels.whyChoose, input.tone),
+    packaging: stripLeadingEmoji(rawLabels.packaging, input.tone),
+    howToUse: stripLeadingEmoji(rawLabels.howToUse, input.tone),
+    storeTrust: stripLeadingEmoji(rawLabels.storeTrust, input.tone),
+  };
   const overview = stripTags(deriveOverview(deliverables, productName, brand, mix));
   const features = deriveKeyFeatures(deliverables);
   const whyChoose = deriveWhyChoose(deliverables, brand, mix);
   const benefits = deliverables.bullets.length ? deliverables.bullets : deliverables.highlights;
   const packages = deliverables.packageContents.map(formatPackageLine).filter(Boolean);
-  const assurance = closingAssurance(brand, mix);
+  const assurance = deriveClosingCta(deliverables, brand, mix);
 
   const lines: string[] = [deliverables.seoTitle, overview, ""];
 

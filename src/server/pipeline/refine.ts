@@ -40,10 +40,10 @@ export async function runRefine(input: RefineInput): Promise<RefineOutput> {
     parts: [{ text: prompt.user }],
     systemInstruction: prompt.system,
     schema: deliverablesSchema,
-    temperature: 0.55,
-    maxOutputTokens: 8192,
-    timeoutMs: 100_000,
-    budgetMs: 125_000,
+    temperature: 0.45,
+    maxOutputTokens: 5200,
+    timeoutMs: 38_000,
+    budgetMs: 56_000,
     signal: input.signal,
   });
 

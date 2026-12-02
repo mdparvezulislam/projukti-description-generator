@@ -85,7 +85,7 @@ function buildFallbackHtml(
     renderDescriptionLayoutHtml(
       deliverables,
       identity,
-      { brand: request.brand, languageMix: request.languageMix },
+      { brand: request.brand, languageMix: request.languageMix, tone: request.tone },
       request.layoutStyle || "editorial-pro"
     )
   );
@@ -166,6 +166,7 @@ export function normalizeDeliverables(
   }
 
   const overview = clean(raw.overview, 1000);
+  const closingCta = clean(raw.closingCta, 600);
   const highlights = cleanList(raw.highlights, 8, 80);
   const keyFeatures = cleanKeyFeatures(raw.keyFeatures, 8);
   const bullets = cleanList(raw.bullets, 8, 400);
@@ -209,6 +210,7 @@ export function normalizeDeliverables(
       `আসসালামু আলাইকুম! 🙌\n${identity.productName} সম্পর্কে জানতে চাচ্ছেন?\n✅ ${highlights.slice(0, 3).join("\n✅ ")}\n\nদাম জানতে ও অর্ডার করতে মেসেজ করুন।`,
   };
 
+  const hasStructuredLayoutCopy = Boolean(keyFeatures.length && overview);
   let plainText = clean(raw.plainText, 24000);
   let formattedHtml = normalizeDescriptionHtml(clean(raw.formattedHtml, 48000));
 
@@ -232,6 +234,7 @@ export function normalizeDeliverables(
     keyFeatures: keyFeatures.length ? keyFeatures : undefined,
     bullets,
     whyChoose: whyChoose.length ? whyChoose : undefined,
+    closingCta: closingCta || undefined,
     formattedHtml,
     plainText,
     specs,
@@ -307,14 +310,14 @@ export function normalizeDeliverables(
       .find((p) => p.length > 40);
     deliverables.overview = firstPara || `${seoTitle} — ${tagline}.`;
   }
-  if (!deliverables.formattedHtml || (deliverables.formattedHtml.match(/<h3[\s>]/gi) || []).length < 2) {
+  if (hasStructuredLayoutCopy || !deliverables.formattedHtml || (deliverables.formattedHtml.match(/<h3[\s>]/gi) || []).length < 2) {
     deliverables.formattedHtml = buildFallbackHtml(deliverables, identity, request);
   }
-  if (!deliverables.plainText) {
+  if (hasStructuredLayoutCopy || !deliverables.plainText) {
     deliverables.plainText = renderDescriptionLayoutPlainText(
       deliverables,
       identity,
-      { brand: request.brand, languageMix: request.languageMix },
+      { brand: request.brand, languageMix: request.languageMix, tone: request.tone },
       request.layoutStyle || "editorial-pro"
     );
   }

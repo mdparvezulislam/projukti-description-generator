@@ -95,9 +95,9 @@ export async function runAnalyze(input: AnalyzeInput): Promise<AnalyzeOutput> {
       systemInstruction: prompt.system,
       schema: analysisSchema,
       temperature: 0.15,
-      maxOutputTokens: 3200,
-      timeoutMs: 55_000,
-      budgetMs: 80_000,
+      maxOutputTokens: 1600,
+      timeoutMs: 22_000,
+      budgetMs: 38_000,
       signal: input.signal,
     });
 

@@ -282,6 +282,140 @@ test("invalid input is rejected before any model call", async () => {
   );
 });
 
+test("write stage enforces 70-30 Bangla language mix automatically when first draft is all English", async () => {
+  let repairCalled = false;
+  const englishFirstClient = {
+    models: {
+      list: async () => pager(),
+      generateContent: async (params: Record<string, any>) => {
+        const text = promptText(params);
+        if (text.includes("TASK: ANALYZE_PRODUCT")) {
+          return respond({
+            productName: "YAGE YG-T031C Rechargeable Desk Lamp",
+            brand: "YAGE",
+            model: "YG-T031C",
+            category: "Home & Lighting",
+            subcategory: "Desk Lamps",
+            confidence: 0.92,
+            detectedFrom: "text",
+            visualNotes: [],
+            specs: [
+              { label: "Battery", value: "2400mAh" },
+              { label: "LED Count", value: "23 LEDs" },
+              { label: "Power", value: "2.4W" },
+              { label: "Control", value: "Touch stepless dimming" },
+            ],
+            boxItems: ["1 x YAGE YG-T031C Desk Lamp", "1 x USB Charging Cable"],
+            uncertainties: [],
+            searchQueries: ["YAGE YG-T031C specifications"],
+          });
+        }
+        if (text.includes("TASK: MARKET_RESEARCH")) {
+          return respond(
+            {
+              summary: "Popular rechargeable study desk lamp with pen holder.",
+              marketInsights: ["Students use it during load shedding."],
+              competitorTitles: ["YAGE YG-T031C Price in Bangladesh"],
+              keywords: [{ keyword: "yage yg-t031c price in bd", intent: "local" }],
+              priceHintBDT: "৳850 – ৳1,050",
+              commonSpecs: [{ label: "Battery", value: "2400mAh" }],
+              verifiedBoxContents: ["1 x YAGE YG-T031C Desk Lamp", "1 x USB Charging Cable"],
+              buyerQuestions: ["চার্জ কতক্ষণ থাকে?"],
+              claimsToAvoid: ["100% original"],
+              verifiedFacts: ["2400mAh battery", "23 LEDs", "Integrated pen holder"],
+            },
+            true
+          );
+        }
+        if (text.includes("TASK: FIX_LANGUAGE_AND_TONE")) {
+          repairCalled = true;
+          return respond({
+            ...DELIVERABLES,
+            seoTitle: "YAGE YG-T031C Rechargeable Desk Lamp Price in Bangladesh",
+            overview:
+              "পড়াশোনা ও অফিসের টেবিলকে গুছিয়ে রাখতে এবং লোডশেডিংয়ের সময় নিরবচ্ছিন্ন আলো পেতে YAGE YG-T031C রিচার্জেবল ডেস্ক ল্যাম্পটি একটি নির্ভরযোগ্য সমাধান। এতে রয়েছে ২৩টি উজ্জ্বল LED বাল্ব এবং ২৪০০mAh ব্যাটারি।",
+            keyFeatures: [
+              {
+                title: "Stepless Touch Dimming",
+                detail:
+                  "টাচ সেন্সরে আলতোভাবে লং-প্রেস করে আলোর উজ্জ্বলতা নিজের চোখ ও পরিবেশ অনুযায়ী সহজেই কমানো বা বাড়ানো যায়। রাতের দীর্ঘ পড়াশোনায় এটি চোখের ওপর বাড়তি চাপ কমায়।",
+              },
+              {
+                title: "Built-In Pen Holder",
+                detail:
+                  "ল্যাম্পের বেসে থাকা বিল্ট-ইন পেন হোল্ডারে কলম, পেন্সিল ও স্কেল সুন্দরভাবে গুছিয়ে রাখা যায়। ফলে পড়ার টেবিল সবসময় পরিপাটি থাকে।",
+              },
+              {
+                title: "Cordless 2400mAh Backup",
+                detail:
+                  "শক্তিশালী ২৪০০mAh লিথিয়াম ব্যাটারি লোডশেডিং বা বিদ্যুৎ না থাকলেও দীর্ঘ সময় কর্ডলেস আলোর নিশ্চয়তা দেয়।",
+              },
+              {
+                title: "Dual Lighting Modes",
+                detail:
+                  "উজ্জ্বল রিডিং ল্যাম্প মোড এবং মৃদু নাইট-লাইট মোড দুটোই একটি বাটনে সহজে পরিবর্তন করা যায়।",
+              },
+            ],
+            bullets: [
+              "লোডশেডিংয়ের সময় পড়াশোনা ও কাজের জন্য নির্ভরযোগ্য ব্যাটারি ব্যাকআপ",
+              "কলম ও ছোট স্টেশনারি গুছিয়ে রাখার জন্য বিল্ট-ইন পেন হোল্ডার",
+              "চোখের আরামদায়ক প্রাকৃতিক আলো যা দীর্ঘক্ষণ পড়ার উপযোগী",
+              "সহজ USB চার্জিং সুবিধা — পাওয়ার ব্যাংক বা অ্যাডাপ্টার দিয়ে চার্জযোগ্য",
+            ],
+            whyChoose: [
+              "ল্যাম্প ও ডেস্ক অর্গানাইজার — একটি প্রোডাক্টেই দ্বিগুণ সুবিধা",
+              "কম বিদ্যুৎ খরচে (2.4W) উজ্জ্বল ও স্থিতিশীল আলো",
+              "শিক্ষার্থী ও অফিস কর্মীদের জন্য চমৎকার একটি উপহার",
+            ],
+            closingCta:
+              "Unique Store BD থেকে সারা বাংলাদেশে ক্যাশ অন ডেলিভারি সুবিধায় অর্ডার করুন এবং ডেলিভারির সময় প্রোডাক্ট যাচাই করে নিন।",
+          });
+        }
+        if (text.includes("TASK: WRITE_LISTING")) {
+          // Simulate a disobedient first draft that wrote English prose despite 70-30 Bangla mix
+          return respond({
+            ...DELIVERABLES,
+            seoTitle: "YAGE YG-T031C Rechargeable Desk Lamp with Pen Holder",
+            overview: "Illuminate your desk effortlessly with this rechargeable LED desk lamp.",
+            keyFeatures: [
+              { title: "Dual Lighting Modes", detail: "Equipped with reading mode and night light mode." },
+              { title: "Touch Dimming", detail: "Smooth stepless dimming via touch sensor." },
+            ],
+            bullets: ["Great for study desks", "Rechargeable 2400mAh battery"],
+            whyChoose: ["Compact and durable design", "Energy-saving 2.4W LEDs"],
+            closingCta: "Order today from Unique Store BD with cash on delivery.",
+          });
+        }
+        return respond({
+          score: 95,
+          checks: [{ id: "language-ratio", label: "Language ratio", status: "pass", detail: "70/30 Bangla/EN" }],
+          notes: [],
+          summary: "Fluent Bangla narrative with crisp English specs.",
+        });
+      },
+    },
+  };
+
+  gemini.__setGeminiClientForTests(englishFirstClient);
+  await pipeline.clearGenerationCache();
+
+  const result = await pipeline.runGeneration({
+    request: {
+      productContent: "YAGE YG-T031C Rechargeable Desk Lamp with Pen Holder",
+      brand: "Unique Store BD",
+      tone: "professional",
+      length: "detailed",
+      languageMix: "70-30",
+      layoutStyle: "editorial-pro",
+      deepResearch: false,
+    },
+  });
+
+  assert.equal(repairCalled, true, "Language repair pass should trigger when first draft is English");
+  assert.ok(result.quality.languageRatio.bangla >= 55, `Expected >=55% Bangla, got ${result.quality.languageRatio.bangla}%`);
+  assert.match(result.deliverables.formattedHtml, /পড়াশোনা/);
+});
+
 test.after(() => {
   gemini.__resetGemini();
   delete TEST_ENV.GEMINI_API_KEY;

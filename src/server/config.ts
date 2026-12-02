@@ -102,13 +102,16 @@ export async function isDemoMode(): Promise<boolean> {
 }
 
 export async function isQcEnabled(): Promise<boolean> {
-  return (await readRuntimeVar("DISABLE_QC")) !== "true";
+  const disable = await readRuntimeVar("DISABLE_QC");
+  if (disable === "true") return false;
+  if (disable === "false") return true;
+  return (await readRuntimeVar("ENABLE_AI_QC")) === "true";
 }
 
 export async function maxDeepReadPages(): Promise<number> {
   const raw = await readRuntimeVar("MAX_DEEP_READ_PAGES");
-  const value = Number(raw ?? "3");
-  return Number.isFinite(value) ? Math.max(0, Math.min(6, Math.floor(value))) : 3;
+  const value = Number(raw ?? "2");
+  return Number.isFinite(value) ? Math.max(0, Math.min(6, Math.floor(value))) : 2;
 }
 
 export async function isDeepReadEnabled(): Promise<boolean> {

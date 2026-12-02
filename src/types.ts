@@ -103,6 +103,7 @@ export interface Deliverables {
   keyFeatures?: FeatureItem[];
   bullets: string[];
   whyChoose?: string[];
+  closingCta?: string;
   formattedHtml: string;
   plainText: string;
   specs: SpecItem[];

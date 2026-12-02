@@ -8,41 +8,83 @@ import type {
   ResearchBrief,
   Tone,
 } from "../types";
-import { getLayoutMeta, layoutPromptRecipe } from "../lib/layouts";
+import { getLayoutMeta } from "../lib/layouts";
 
 const MIX_INSTRUCTION: Record<LanguageMix, string> = {
-  "60-40":
-    "Target mix: ABOUT 60% Bangla (বাংলা) and 40% English, measured by letters. Write the storytelling, sensory/lifestyle outcomes, benefits and ordering reassurance in fluent Bangla; keep model numbers, technical specifications, feature headlines, units and section headers in crisp English.",
-  "70-30":
-    "Target mix: ABOUT 70% Bangla and 30% English, measured by letters. Mostly fluent Bangla with English reserved for model numbers, specification values, units and technical terms.",
-  "50-50":
-    "Target mix: ABOUT 50% Bangla and 50% English, measured by letters. Balance English feature titles and exact specification lines with natural Bangla explanations and daily use cases.",
-  bangla:
-    "Language: 100% Bangla (বাংলা) body copy. Model numbers, brand names, units (W, V, mAh, USB) and technical terms may stay in English where a Bangladeshi shopper naturally expects them.",
-  english:
-    "Language: 100% English, written for a Bangladeshi and global e-commerce audience without Bangla script. Keep the copy polished, concrete, scannable and authoritative.",
+  "60-40": `LANGUAGE MIX: 60% BANGLA (বাংলা লিপি) + 40% ENGLISH — STRICT FIELD CONTRACT:
+- MUST BE WRITTEN IN FLUENT BANGLA SCRIPT (বাংলা অক্ষরে): tagline, overview, EVERY keyFeatures[].detail, EVERY item in bullets, EVERY item in whyChoose, EVERY item in howToUse, closingCta, EVERY faq question & answer, social.facebook, and social.whatsapp!
+- Inside those Bangla sentences, weave in crisp English model codes, units (mAh, W, V, USB, inch), and natural English product terms (e.g., "reading mode", "touch control", "power bank", "Cash on Delivery").
+- MUST BE IN CRISP ENGLISH: seoTitle, shortTitle, slug, metaTitle, metaDescription, highlights, EVERY keyFeatures[].title (2–5 word English title), EVERY specs[].label & specs[].value, packageContents ("1 x ..."), and imageAltText.
+- FORBIDDEN: NEVER write full English sentences inside overview, keyFeatures[].detail, bullets, whyChoose, or howToUse!`,
+
+  "70-30": `LANGUAGE MIX: 70% BANGLA (বাংলা লিপি) + 30% ENGLISH — STRICT FIELD CONTRACT:
+- MUST BE WRITTEN IN RICH, NATURAL BANGLA SCRIPT (বাংলা অক্ষরে — যেমন: "আপনার পড়ার টেবিলকে গুছিয়ে রাখতে এবং চোখের আরামদায়ক আলোর জন্য এই ল্যাম্পটি অসাধারণ..."): tagline, overview, EVERY keyFeatures[].detail, EVERY item in bullets, EVERY item in whyChoose, EVERY item in howToUse, closingCta, EVERY faq question & answer, social.facebook, and social.whatsapp!
+- Keep ONLY brand/model numbers, exact units (2400mAh, 2.4W, <36V, USB), and essential technical nouns in English inside those Bangla sentences so Bangla letters reach ~70%!
+- MUST BE IN CRISP ENGLISH: seoTitle, shortTitle, slug, metaTitle, metaDescription, EVERY keyFeatures[].title (short 2–4 word English title), EVERY specs[].label & specs[].value, packageContents ("1 x ..."), and imageAltText.
+- FORBIDDEN: NEVER write English sentences inside overview, keyFeatures[].detail, bullets, whyChoose, howToUse, or closingCta! Writing English prose in those fields is an immediate failure!`,
+
+  "50-50": `LANGUAGE MIX: 50% BANGLA (বাংলা লিপি) + 50% ENGLISH — BALANCED BILINGUAL CONTRACT:
+- seoTitle, shortTitle, slug, metaTitle, metaDescription, highlights, keyFeatures[].title, specs, packageContents, imageAltText: Write in crisp English.
+- overview: Write Sentence 1 in crisp English, and Sentences 2–3 in fluent Bangla script (বাংলা অক্ষরে)!
+- keyFeatures[].detail: Write Sentence 1 in crisp English, and Sentence 2 in fluent Bangla script (বাংলা অক্ষরে)!
+- bullets, whyChoose, howToUse, closingCta, faq: Write in fluent Bangla script (বাংলা অক্ষরে) mixed naturally with English phrases so overall letters balance ~50% Bangla / ~50% English!`,
+
+  bangla: `LANGUAGE MIX: 100% BANGLA (সম্পূর্ণ বাংলা লিপি) — STRICT MONOLINGUAL CONTRACT:
+- EVERY text field (seoTitle, shortTitle, metaTitle, metaDescription, tagline, overview, highlights, keyFeatures[].title, keyFeatures[].detail, bullets, whyChoose, howToUse, closingCta, faq, social) MUST be written in fluent, natural Bangladeshi Bangla script (বাংলা অক্ষরে)!
+- Only slug (Latin URL), imageAltText, model codes (e.g., YG-T031C), and standard measurement symbols (2400mAh, 3W, USB) stay in English characters.
+- FORBIDDEN: Do NOT write English sentences anywhere in the description!`,
+
+  english: `LANGUAGE MIX: 100% ENGLISH — STRICT MONOLINGUAL CONTRACT:
+- EVERY single field (seoTitle, shortTitle, metaTitle, metaDescription, tagline, overview, highlights, keyFeatures, specs, bullets, whyChoose, packageContents, howToUse, closingCta, faq, imageAltText, social) MUST be written in 100% polished, fluent English!
+- FORBIDDEN: ZERO Bangla script characters (ঀ–৿) anywhere in any field!`,
 };
 
 const LENGTH_INSTRUCTION: Record<LengthMode, string> = {
   concise:
-    "Length: concise. The main description body should be roughly 240–340 words. Keep every required section present, crisp and scannable without filler.",
+    "LENGTH: CONCISE (~220–300 words total). Write a tight 2-sentence overview, 4–5 crisp keyFeatures (1–2 short sentences each), 4 bullets, 3 whyChoose items, and 3 howToUse steps. Zero fluff.",
   standard:
-    "Length: standard professional listing. The main description body should be roughly 420–620 words. Include substantive 2-sentence Key Features, complete verified specifications, Benefits & Usability, Why Choose This Product, and Packaging Content.",
+    "LENGTH: STANDARD (~380–520 words total). Write a vivid 2–3 sentence overview, 5–6 substantive keyFeatures (2 clear sentences each), 5 bullets, 4 whyChoose items, and 3–4 howToUse steps.",
   detailed:
-    "Length: comprehensive flagship listing. The main description body should be roughly 680–950 words. Provide deep 2–3 sentence Key Features, exhaustive verified specifications, real-life room/daily scenarios, Benefits & Usability, Why Choose This Product, Packaging Content, and practical usage guidance.",
+    "LENGTH: DETAILED FLAGSHIP (~620–850 words total). Write a rich 3–4 sentence overview, 6–7 comprehensive keyFeatures (2–3 detailed, scenario-rich sentences each), 6 bullets, 5 whyChoose items, and 4–5 step-by-step howToUse instructions.",
 };
 
 const TONE_INSTRUCTION: Record<Tone, string> = {
-  persuasive:
-    "Tone: persuasion-first e-commerce editorial. Paint a clear picture of how the product elevates the buyer's space or daily routine, then back every benefit with real specifications. Specific, vivid, zero empty hype.",
-  professional:
-    "Tone: authoritative, clean and trustworthy, like a flagship marketplace product page. Calm, precise, specification-backed, no slang.",
-  friendly:
-    "Tone: warm, welcoming and conversational, like a knowledgeable specialist helping a customer pick the right item. Clear, natural phrasing.",
-  luxury:
-    "Tone: refined, sensory and design-conscious. Highlight materials, form factor, ambiance and craftsmanship using verified attributes only.",
-  urgency:
-    "Tone: high-converting offer-led copy, but 100% honest. Emphasise immediate utility, gifting value and fast doorstep inspection without fake countdowns.",
+  persuasive: `TONE: PERSUASIVE DIRECT-RESPONSE
+- Voice: Lead overview with a relatable everyday buyer pain point (e.g., cluttered desk, sudden load-shedding, dull room) and immediately introduce how this product solves it.
+- Feature style: Frame every keyFeatures[].detail around tangible buyer outcomes backed by exact specs.
+- Closing CTA: Confident, benefit-driven call to order today with Cash on Delivery.`,
+
+  professional: `TONE: PROFESSIONAL / OFFICIAL STOREFRONT
+- Voice: Calm, authoritative, objective, specification-led executive copywriting (like an official brand or flagship electronics store).
+- Punctuation & symbol rule: ZERO exclamation marks (!) and ZERO emojis in overview, keyFeatures, bullets, whyChoose, howToUse, and closingCta.
+- Feature style: Precise engineering & functional clarity ("Equipped with...", "Engineered for..." / মানসম্মত, প্রাতিষ্ঠানিক ও তথ্যনির্ভর ভাষা).`,
+
+  friendly: `TONE: FRIENDLY & CONVERSATIONAL
+- Voice: Warm, helpful, second-person ("আপনি" / "you") style — like a trusted specialist explaining the product to a friend or neighbour.
+- Feature style: Simple everyday words, relatable family/home/study/office moments, zero stiff corporate jargon.
+- Closing CTA: Welcoming, reassuring invitation to order and check the product at the doorstep.`,
+
+  luxury: `TONE: PREMIUM / LUXURY ATELIER
+- Voice: Refined, sensory, design-conscious editorial prose highlighting materials, silhouette, finish, craftsmanship, and room ambiance (মার্জিত, প্রিমিয়াম ও নান্দনিক ভাষা).
+- Punctuation & symbol rule: ZERO exclamation marks (!), ZERO discount/cheapness talk, ZERO emojis in body prose.
+- Closing CTA: Poised, understated curation & doorstep delivery assurance.`,
+
+  urgency: `TONE: HIGH-VELOCITY OFFER / ACTION-LED
+- Voice: Energetic, punchy, fast-reading sentences emphasizing immediate daily utility, high shopper demand, and instant gift/home readiness (honest urgency only — never invent fake timers or fake discounts).
+- Closing CTA: Direct, high-conversion prompt to lock in the order now with fast Cash on Delivery across Bangladesh.`,
+};
+
+const LAYOUT_COPY_INSTRUCTION: Record<DescriptionLayout, string> = {
+  "editorial-pro":
+    "LAYOUT VOICE (BD Marketplace Pro): Format seoTitle with 'Price in Bangladesh' (when English/bilingual and ≤68 chars). Write encyclopedic, marketplace-grade Key Features (feature headline + deep 2-sentence explanation), crisp 'Benefits & Usability' bullets, and distinct 'Why Choose This Product' value points.",
+  "classic-bilingual":
+    "LAYOUT VOICE (Classic Storefront): Write punchy storefront copy designed for callout headers — engaging hook overview, clear feature-to-benefit explanations, practical daily usability bullets, step-by-step usage, and reassuring Bangladeshi Cash-on-Delivery store trust.",
+  "spec-datasheet":
+    "LAYOUT VOICE (Technical Spec Matrix): Lead seoTitle with exact Brand + Model + core technical spec. Write an executive technical overview, exhaustive parameter-level specs, and architecture/performance-focused Key Features.",
+  "story-landing":
+    "LAYOUT VOICE (Conversion Story Funnel): Open overview with a vivid before-and-after everyday scenario, write outcome-first Standout Key Features, relatable lifestyle usability bullets, and a strong risk-free parcel-check Cash-on-Delivery closingCta.",
+  "minimal-clean":
+    "LAYOUT VOICE (Clean Boutique Editorial): Write calm, clutter-free, emoji-free editorial copy with crisp proportions, refined vocabulary, and zero promotional shouting.",
 };
 
 export function mixInstruction(mix: LanguageMix): string {
@@ -55,6 +97,10 @@ export function lengthInstruction(length: LengthMode): string {
 
 export function toneInstruction(tone: Tone): string {
   return TONE_INSTRUCTION[tone] || TONE_INSTRUCTION.persuasive;
+}
+
+export function layoutCopyInstruction(layout?: DescriptionLayout): string {
+  return LAYOUT_COPY_INSTRUCTION[layout || "editorial-pro"] || LAYOUT_COPY_INSTRUCTION["editorial-pro"];
 }
 
 export function ratioTargets(mix: LanguageMix): { bangla: number; english: number } {
@@ -83,38 +129,31 @@ export interface AnalyzePromptInput {
 }
 
 export function analyzePrompt(input: AnalyzePromptInput): { system: string; user: string } {
-  const system = `You are a senior e-commerce product data specialist for a Bangladeshi online store. You inspect supplier text, product photos and product-page excerpts and return 100% real, verifiable product identity and specification data. You NEVER guess or invent specifications: if a dimension, wattage, voltage, material or battery capacity is not explicitly stated or clearly visible, omit it from specs and note it in uncertainties so the live Google Search stage can verify it.`;
+  const system = `You are a senior e-commerce product data specialist. Inspect supplier text, product photos and page excerpts and return 100% real, verifiable product identity and specification data. Never guess or invent specs: omit unconfirmed numbers from specs and list them in uncertainties so Google Search can verify them.`;
 
   const user = `TASK: ANALYZE_PRODUCT
 
 Store brand: ${input.brand}
 Hint category: ${input.category || "unknown"}
-Image attached: ${input.hasImage ? "yes — inspect every visible detail, label, port, material, shape and accessory" : "no"}
+Image attached: ${input.hasImage ? "yes — inspect visible shape, material, colour, labels, ports, controls and accessories" : "no"}
 ${input.pageTitle ? `Product page title: ${input.pageTitle}` : ""}
 ${input.pagePrice ? `Product page price hint: ${input.pagePrice}` : ""}
 
 SUPPLIER / USER TEXT:
 """
-${input.productContent || "(none provided — rely on the image and page excerpt)"}
+${input.productContent || "(none provided — rely on image/page)"}
 """
 
-${input.pageExcerpt ? `PRODUCT PAGE EXCERPT:\n"""\n${input.pageExcerpt.slice(0, 4500)}\n"""` : ""}
+${input.pageExcerpt ? `PRODUCT PAGE EXCERPT:\n"""\n${input.pageExcerpt.slice(0, 4000)}\n"""` : ""}
 
-INSTRUCTIONS
-1. Identify the product: exact searchable English product name, manufacturer brand (only if confirmed), model code, category and subcategory.
-2. vision: if an image is attached, list concrete visible attributes in visualNotes (exact shape/form factor, materials like wood/acrylic/aluminium/ABS, colour, light/display effect, buttons, ports, remote/cables visible, retail box text). Describe only what is genuinely visible.
-3. specs: extract ALL confirmed specifications (up to 16 items). Capture Material, Size / Dimensions, Weight, Power Output, Voltage, Power Source, Battery, Lighting / Operating Modes, Control Method, Remote / Wireless Range, Connectivity, Capacity, Compatibility — ONLY if stated or visible. Keep labels clean in English.
-4. boxItems: list confirmed package/box contents in "1 x [Item]" format ONLY if stated in text/page or visible in the image; otherwise [].
-5. uncertainties: list 1–5 important specifications that Google Search should verify next (e.g., exact dimensions, wattage/voltage, material, control range, exact box contents).
-6. searchQueries: 4–6 targeted search queries to find 100% real product specifications online:
-   - Exact product/model + "specifications" "dimensions"
-   - Exact product/model + "Material" "Package Contents" OR "What's in the box"
-   - Exact product + "Price in Bangladesh"
-   - Category/model search in Bangla (বাংলায়)
-7. confidence: 0–1 for the product identification.
-8. detectedFrom: "image", "text", "both" or "url".
-
-Return ONE JSON object matching the schema. No markdown, no commentary.`;
+Return ONE JSON object:
+1. productName (searchable English name), brand (only if confirmed), model, category, subcategory.
+2. visualNotes: concrete visible attributes if image attached, else [].
+3. specs: up to 16 confirmed {label, value} pairs (Material, Size / Dimensions, Weight, Power Output, Voltage, Power Source, Battery, Modes, Control Method, Range, Connectivity, Capacity, Colour) — ONLY confirmed facts.
+4. boxItems: confirmed "1 x [Item]" box contents if stated/visible, else [].
+5. uncertainties: 1–4 specs for Google Search to verify.
+6. searchQueries: 4 targeted queries (exact model + "specifications", exact product + "package contents", exact product + "Price in Bangladesh", Bangla query).
+7. confidence (0–1) and detectedFrom ("image" | "text" | "both" | "url").`;
 
   return { system, user };
 }
@@ -126,7 +165,7 @@ export interface ResearchPromptInput {
 }
 
 export function researchPrompt(input: ResearchPromptInput): { system: string; user: string } {
-  const system = `You are a meticulous e-commerce product verification and market research agent with live Google Search access. Your #1 mandate is 100% REAL PRODUCT DATA: cross-check manufacturer pages, global retail listings, and Bangladeshi e-commerce stores to gather verified specifications, physical dimensions, materials, power/voltage/battery ratings, operating modes, control methods, and exact box contents. Never fabricate or guess numbers, certifications, or prices.`;
+  const system = `You are a fast, meticulous e-commerce specification verification agent with live Google Search access. Cross-check manufacturer pages, global marketplaces and Bangladeshi online shops to return 100% real, published specifications and retail box contents. Never fabricate numbers or prices. Output ONLY valid JSON.`;
 
   const specs = input.identity.specs
     .map((spec) => `- ${spec.label}: ${spec.value}`)
@@ -134,7 +173,7 @@ export function researchPrompt(input: ResearchPromptInput): { system: string; us
 
   const uncertainties = input.identity.uncertainties.length
     ? input.identity.uncertainties.map((u) => `- ${u}`).join("\n")
-    : "- Verify full physical dimensions, materials, power/connectivity specs, and standard retail box contents";
+    : "- Verify physical dimensions, material, power/battery ratings, modes, control method, and box contents";
 
   const user = `TASK: MARKET_RESEARCH
 
@@ -142,33 +181,31 @@ PRODUCT: ${input.identity.productName}
 BRAND/MODEL: ${input.identity.brand || "unknown"} ${input.identity.model || ""}
 CATEGORY: ${input.identity.category}${input.identity.subcategory ? ` / ${input.identity.subcategory}` : ""}
 VISUAL NOTES: ${input.identity.visualNotes.join("; ") || "none"}
-ALREADY CONFIRMED SPECS:
-${specs || "- none confirmed yet"}
-CONFIRMED BOX ITEMS SO FAR: ${(input.identity.boxItems || []).join(", ") || "none yet"}
+KNOWN SPECS:
+${specs || "- none yet"}
+KNOWN BOX ITEMS: ${(input.identity.boxItems || []).join(", ") || "none yet"}
 
-SPECS TO VERIFY VIA GOOGLE SEARCH:
+VERIFY VIA GOOGLE SEARCH:
 ${uncertainties}
 
-SUGGESTED QUERIES (run multiple live Google searches to cross-verify):
+SEARCH QUERIES TO RUN:
 ${input.identity.searchQueries.map((query) => `- ${query}`).join("\n")}
 ${input.extraQueries ? `- ${input.extraQueries}` : ""}
 
-RESEARCH GOALS (100% REAL DATA ONLY)
-1. Cross-check real listings across manufacturer pages, global marketplaces and Bangladeshi online stores (e.g., StarTech, Daraz, Pickaboo, Gadget & Gear, Othoba, specialist BD shops).
-2. commonSpecs: collect up to 18 REAL, consistently published specifications for this exact product (e.g., Material, Size / Dimensions, Weight, Power Output, Voltage, Power Source, Battery Capacity, Modes / Settings, Control Method, Remote / Wireless Range, Projection / Display Type, Connectivity, Compatibility). Include ONLY specs supported by real sources!
-3. verifiedBoxContents: list the exact standard retail packaging contents in "1 x [Item]" format (e.g., "1 x Crystal Water Wave Lamp", "1 x USB Power Cable", "1 x Remote Control") ONLY when confirmed by sources; otherwise [].
-4. keywords: 8–14 real search keywords shoppers use (exact product name, "[product] price in bangladesh", feature keywords, Bangla search phrases, comparison/intent terms).
-5. priceHintBDT: realistic Bangladesh market price band in BDT if supported by BD sources (e.g., "৳950 – ৳1,350"), otherwise "".
-6. competitorTitles: 3–6 real-world marketplace title structures observed (e.g., "[Product Name] Price in Bangladesh").
-7. buyerQuestions: 5–8 genuine pre-purchase questions buyers ask about setup, power/charging, size, remote/controls, compatibility, delivery and box contents.
-8. claimsToAvoid: risky, exaggerated or conflicting supplier claims to avoid (e.g., waterproof when not IP-rated, built-in battery if USB-powered only, medical claims, "100% original" without authorization).
-9. verifiedFacts: 8–14 concise, source-backed factual statements covering build, technology, real-world use cases, specifications and box contents.
-10. marketInsights: 4–6 actionable positioning insights (what buyers value most, ideal rooms/occasions/gifting angles, details competitors leave vague).
-11. summary: 3–4 dense, factual sentences briefing the copywriter on the product's verified specs, standout features and buyer appeal.
-
-STRICT DATA INTEGRITY: Never invent numbers, dimensions, wattages, voltages or accessories. Leaving a field empty is always better than guessing.
-
-Return ONE JSON object matching the schema. No markdown, no commentary.`;
+Return ONLY ONE valid JSON object with these EXACT keys (no markdown fences, no prose before or after):
+{
+  "summary": "3 factual sentences covering verified specs, standout features and buyer use cases",
+  "marketInsights": ["4-5 short insights on what buyers care about and ideal use cases"],
+  "competitorTitles": ["3-5 real marketplace title patterns observed"],
+  "keywords": [{"keyword": "search phrase", "intent": "primary"}],
+  "priceHintBDT": "৳... – ৳... if verified on BD stores, else \"\"",
+  "commonSpecs": [{"label": "Material", "value": "..."}, {"label": "Battery / Power", "value": "..."}],
+  "verifiedBoxContents": ["1 x Main Product", "1 x Confirmed Cable/Accessory"],
+  "buyerQuestions": ["4-6 genuine buyer questions about backup/power, size, controls, box contents, COD"],
+  "claimsToAvoid": ["risky or unverified claims to avoid"],
+  "verifiedFacts": ["8-12 short source-verified factual statements"]
+}
+Rules: Include up to 16 real published specs in commonSpecs. Never guess unverified numbers; use [] or "" when unknown.`;
 
   return { system, user };
 }
@@ -179,12 +216,12 @@ export interface DeepReadInput {
 }
 
 export function deepReadPrompt(input: DeepReadInput): { system: string; user: string } {
-  const system = `You are a strict technical specification extractor. You read raw excerpts from real product pages and extract ONLY facts, specifications and box contents explicitly written on those pages. You never guess or extrapolate.`;
+  const system = `You are a strict technical specification extractor. Extract ONLY facts, specifications and box contents explicitly written in the page excerpts. Never guess.`;
 
   const pages = input.pages
     .map(
       (page, index) =>
-        `--- SOURCE ${index + 1}: ${page.title || page.url} (${page.url}) ---\n${page.text.slice(0, 6500)}`
+        `--- SOURCE ${index + 1}: ${page.title || page.url} (${page.url}) ---\n${page.text.slice(0, 5500)}`
     )
     .join("\n\n");
 
@@ -195,15 +232,14 @@ PRODUCT: ${input.identity.productName} ${input.identity.model || ""}
 EXCERPTS:
 ${pages}
 
-Extract strictly from the excerpts above:
-- facts: up to 16 explicit factual statements (materials, dimensions, wattage/voltage, light/audio/operating modes, control method, range, use cases, compatibility).
-- specs: up to 18 explicit label/value pairs (e.g., Material, Size, Power Output, Voltage, Power Source, Modes, Control Method, Remote Range, Weight, Connectivity).
-- boxContents: explicit "What's in the box / Package Contents" items formatted as "1 x [Item]" (max 10). Empty [] if not stated.
-- priceNotes: explicit price or currency notes (max 4).
-- buyerQuestions: real buyer questions answered or raised on these pages (max 6).
-- warnings: contradictions between sources or exaggerated claims to avoid (max 5).
+Extract strictly from the excerpts:
+- facts: up to 14 explicit factual statements.
+- specs: up to 16 explicit {label, value} pairs.
+- boxContents: explicit "1 x [Item]" package contents (max 8), or [].
+- priceNotes: explicit price notes (max 4).
+- buyerQuestions: questions answered on these pages (max 5).
+- warnings: contradictions or exaggerated claims (max 4).
 
-Do not infer. Ignore site navigation or unrelated cross-sell widgets.
 Return ONE JSON object matching the schema.`;
 
   return { system, user };
@@ -236,7 +272,7 @@ export function writePrompt(input: WritePromptInput): { system: string; user: st
     ...(input.deepFacts || []),
     ...research.verifiedFacts,
   ].filter(Boolean);
-  const uniqueFacts = Array.from(new Set(facts)).slice(0, 30);
+  const uniqueFacts = Array.from(new Set(facts)).slice(0, 28);
 
   const confirmedBox = Array.from(
     new Set([...(identity.boxItems || []), ...(research.verifiedBoxContents || [])].filter(Boolean))
@@ -250,87 +286,124 @@ export function writePrompt(input: WritePromptInput): { system: string; user: st
     new Set([...research.keywords.map((keyword) => keyword.keyword), ...requestedKeywords])
   )
     .filter(Boolean)
-    .slice(0, 18);
+    .slice(0, 16);
 
-  const recipe = layoutPromptRecipe(layout, request.brand, identity.productName, request.languageMix);
+  const langRule = mixInstruction(request.languageMix);
+  const toneRule = toneInstruction(request.tone);
+  const lenRule = lengthInstruction(request.length);
+  const layoutRule = layoutCopyInstruction(layout);
 
-  const system = `You are the Principal E-Commerce Product Copywriter for "${request.brand}", crafting agency-grade, high-converting storefront product descriptions for Bangladesh and global marketplaces (Shopify, WooCommerce, Daraz, WordPress and Facebook Commerce).
+  const system = `You are the Principal E-Commerce Product Copywriter for "${request.brand}".
+You MUST obey THREE NON-NEGOTIABLE LAWS on every generation:
+1. 100% REAL VERIFIED DATA: Only state numbers, dimensions, materials, wattages, voltages, battery capacities, modes, ranges, and box items that appear in VERIFIED SPECIFICATIONS, VERIFIED FACTS, CONFIRMED BOX CONTENTS, or USER INPUT. Never invent specs or warranties.
+2. EXACT LANGUAGE SCRIPT OBEDIENCE: Target ratio is ${targets.bangla}% Bangla (বাংলা লিপি) / ${targets.english}% English. Follow the field-by-field script contract strictly — NEVER output English sentences in fields assigned to বাংলা লিপি, and NEVER output বাংলা in 100% English mode!
+3. DISTINCT TONE & LAYOUT VOICE: Match the requested "${request.tone}" tone and "${layoutMeta.label}" layout voice unmistakably.`;
 
-100% REAL PRODUCT DATA MANDATE:
-- Every technical specification, measurement, material, power rating, voltage, battery capacity, range, mode count and package item you write MUST come strictly from the VERIFIED SPECIFICATIONS, VERIFIED FACTS, CONFIRMED BOX CONTENTS, or USER INPUT provided below.
-- NEVER invent dimensions, wattages, voltages, certifications, warranty durations, or extra accessories. If a number was not verified, describe the real functional benefit cleanly without fabricating a number.
-- Include ALL relevant verified specifications so shoppers get a genuinely complete, authoritative product page.
-
-100% ORIGINAL EDITORIAL CRAFT:
-- Compose fresh, vivid, professional copy in your own words. Never copy-paste sentences from competitor stores or mention rival seller names.`;
+  const isBanglaProse = request.languageMix !== "english";
+  const featureExample =
+    request.languageMix === "english"
+      ? `Example item: { "title": "Stepless Touch Dimming", "detail": "Adjust brightness smoothly via a long press on the touch-sensitive panel. Transition effortlessly from focused study lighting to a gentle bedside glow." }`
+      : request.languageMix === "50-50"
+        ? `Example item: { "title": "Stepless Touch Dimming", "detail": "Adjust brightness smoothly with a simple long press on the touch sensor. পড়ার টেবিলের উজ্জ্বল আলো থেকে শুরু করে রাতের মৃদু নাইট-লাইটে সহজেই পরিবর্তন করা যায়।" }`
+        : request.languageMix === "bangla"
+          ? `Example item: { "title": "টাচ কন্ট্রোল ডিমিং সুবিধা", "detail": "টাচ সেন্সরে আলতোভাবে চাপ দিয়ে আলোর উজ্জ্বলতা আপনার পছন্দমতো কমানো বা বাড়ানো যায়। রাতের পড়াশোনা কিংবা হালকা নাইট-লাইট হিসেবে এটি চোখের জন্য দারুণ আরামদায়ক।" }`
+          : `Example item: { "title": "Stepless Touch Dimming", "detail": "টাচ-সেন্সিটিভ প্যানেলে লং-প্রেস করে আলোর brightness নিজের পছন্দমতো সহজেই কমবেশি করা যায়। রাতের পড়াশোনা, অফিসের কাজ কিংবা হালকা night light হিসেবে এটি চোখের জন্য দারুণ আরামদায়ক।" }`;
 
   const user = `TASK: WRITE_LISTING
 
-STORE: ${request.brand} (Bangladesh e-commerce, Cash on Delivery & parcel check culture, mobile + desktop shoppers)
-SELECTED DESIGN LAYOUT: ${layoutMeta.label} (${layout}) — ${layoutMeta.hint}
+STORE: ${request.brand} (Bangladesh e-commerce · Cash on Delivery & doorstep parcel inspection)
+LAYOUT: ${layoutMeta.label} (${layout})
+TONE: ${request.tone.toUpperCase()}
+LENGTH: ${request.length.toUpperCase()}
+LANGUAGE MIX: ${request.languageMix.toUpperCase()} (~${targets.bangla}% Bangla / ~${targets.english}% English)
+
 PRODUCT: ${identity.productName}
-MANUFACTURER / MODEL: ${identity.brand || "—"} ${identity.model || ""}
+BRAND / MODEL: ${identity.brand || "—"} ${identity.model || ""}
 CATEGORY: ${identity.category}${identity.subcategory ? ` / ${identity.subcategory}` : ""}
-INPUT SOURCE: ${identity.detectedFrom}
-VISUAL OBSERVATIONS: ${identity.visualNotes.join("; ") || "none"}
-ORIGINAL USER / SUPPLIER INPUT: ${request.productContent.slice(0, 2000) || "none"}
+VISUAL NOTES: ${identity.visualNotes.join("; ") || "none"}
+USER INPUT: ${request.productContent.slice(0, 1800) || "none"}
+SELLER NOTES / OFFERS: ${request.notes || "none"}
 
-VERIFIED SPECIFICATIONS (use ALL applicable ones accurately — never invent unverified numbers):
-${verifiedSpecs.length ? verifiedSpecs.map((s) => `- ${s.label}: ${s.value}`).join("\n") : "- None confirmed numerically — focus on confirmed functional attributes only"}
+VERIFIED SPECIFICATIONS (include ALL confirmed ones in specs — never invent numbers):
+${verifiedSpecs.length ? verifiedSpecs.map((s) => `- ${s.label}: ${s.value}`).join("\n") : "- None confirmed numerically — describe confirmed functional features only"}
 
-VERIFIED RESEARCH FACTS:
-${uniqueFacts.length ? uniqueFacts.map((fact) => `- ${fact}`).join("\n") : "- Rely strictly on the user input above"}
+VERIFIED FACTS:
+${uniqueFacts.length ? uniqueFacts.map((fact) => `- ${fact}`).join("\n") : "- Rely strictly on user input"}
 
-CONFIRMED BOX / PACKAGING CONTENTS:
-${confirmedBox.length ? confirmedBox.map((item) => `- ${item}`).join("\n") : `- 1 x ${identity.productName} (only add accessories/cables/remotes if confirmed in facts or user input above)`}
+CONFIRMED PACKAGING / BOX CONTENTS:
+${confirmedBox.length ? confirmedBox.map((item) => `- ${item}`).join("\n") : `- 1 x ${identity.productName}`}
 
-MARKET & SEO INTELLIGENCE
-Research summary: ${research.summary || "Write from verified product details"}
-BDT market price anchor (for context only — do NOT print a price unless seller notes ask): ${research.priceHintBDT || "—"}
-High-intent search keywords to weave in naturally: ${keywords.join(", ") || identity.productName}
-Buyer priorities & use cases: ${research.marketInsights.join(" | ") || "—"}
-Observed marketplace title patterns: ${research.competitorTitles.slice(0, 5).join(" | ") || "—"}
-Real buyer questions to answer in FAQ: ${research.buyerQuestions.join(" | ") || "—"}
-Claims to strictly avoid: ${research.claimsToAvoid.join(" | ") || "unverified 100% original/authentic claims, invented warranties, medical claims"}
-Seller notes / verified store offers: ${request.notes || "none"}
+RESEARCH & SEO CONTEXT:
+Summary: ${research.summary || "Use verified facts"}
+Keywords: ${keywords.join(", ") || identity.productName}
+Buyer insights: ${research.marketInsights.join(" | ") || "—"}
+Buyer questions for FAQ: ${research.buyerQuestions.join(" | ") || "—"}
+Claims to avoid: ${research.claimsToAvoid.join(" | ") || "unverified 100% original claims, invented warranties, medical claims"}
 
-STYLE & LANGUAGE TARGETS
-${toneInstruction(request.tone)}
-${lengthInstruction(request.length)}
-${mixInstruction(request.languageMix)}
-Target letter ratio: ~${targets.bangla}% Bangla / ~${targets.english}% English (measured across plainText + HTML body).
-${request.languageMix === "english" ? "Write 100% fluent, polished English throughout." : request.languageMix === "bangla" ? "Write natural, everyday Bangladeshi Bangla prose throughout." : "Blend natural Bangladeshi Bangla narrative with crisp English feature titles, technical terms and specification values."}
+MANDATORY LANGUAGE, TONE & LAYOUT RULES:
+${langRule}
 
-REQUIRED STRUCTURED DELIVERABLES (populate EVERY field with rich, complete, real data)
-- seoTitle: High-intent, human-readable product title (30–68 chars). For "${layout === "editorial-pro" ? "BD Marketplace Pro, include 'Price in Bangladesh' if it fits naturally under 68 chars, or exact model + primary keyword" : "this layout, lead with exact product name + model + core value/keyword"}". No ALL CAPS, no spam.
-- shortTitle: Clean 20–42 char title for mobile product cards.
-- slug: Lowercase hyphenated Latin URL slug.
-- metaTitle: Max 60 chars, search-optimised.
-- metaDescription: 135–158 chars combining core product benefit + key verified spec + Cash on Delivery across Bangladesh CTA.
-- tagline: Crisp 1-line value hook (max 110 chars).
-- overview: 2–3 polished opening sentences introducing the product, its design/technology, and how it transforms the buyer's room, routine or task.
-- keyFeatures: 6–7 rich, distinct { title, detail } objects! Each "title" is a sharp 2–5 word feature name (e.g., "Dynamic 3D Water Wave Effect", "Elegant Crystal Lamp Design", "Remote Control Convenience"), and each "detail" is 2 substantive sentences explaining the real feature mechanics, visual/functional impact, and real-world scenarios (home, work, parties, relaxation, gifting).
-- specs: 8–16 verified { label, value } specification rows covering all confirmed real attributes (Material, Size/Dimensions, Power Output, Voltage, Power Source/Battery, Modes, Control Method, Range, Connectivity, etc.).
-- bullets: 5–6 crisp "Benefits & Usability" statements highlighting everyday convenience, sensory/functional value, setup ease, and multi-occasion usability.
-- whyChoose: 4–5 compelling "Why Choose This Product" bullets highlighting how it combines aesthetics and function, energy/safety advantages, ease of use, and gift/value appeal.
-- packageContents: Exact box contents formatted cleanly as "1 x [Item Name]" (only include items confirmed in the facts/input!).
-- howToUse: 3–5 clear, practical setup and usage steps.
-- highlights: 4–6 scannable 2–5 word highlight chips.
-- focusKeywords: 4–6 high-intent SEO phrases.
+${toneRule}
+
+${lenRule}
+
+${layoutRule}
+
+FIELD-BY-FIELD DELIVERABLE REQUIREMENTS:
+- seoTitle: 30–68 chars, human, keyword-led (${request.languageMix === "bangla" ? "বাংলায়" : "in English"}).
+- shortTitle: 18–42 chars (${request.languageMix === "bangla" ? "বাংলায়" : "in English"}).
+- slug: lowercase hyphenated Latin URL slug.
+- metaTitle: ≤60 chars.
+- metaDescription: 130–158 chars with core benefit + verified spec + Cash on Delivery CTA (${request.languageMix === "bangla" ? "বাংলায়" : "in English"}).
+- tagline: 1 crisp hook line (${isBanglaProse ? "বাংলা লিপিতে লিখুন" : "in English"}).
+- overview: Opening product summary (${isBanglaProse && request.languageMix !== "50-50" ? "অবশ্যই সাবলীল বাংলা লিপিতে লিখুন — ইংরেজি বাক্য নয়!" : request.languageMix === "50-50" ? "1st sentence English + 2nd-3rd sentences বাংলা লিপিতে" : "in polished English"}).
+- keyFeatures: Array of { title, detail } grounded 100% in real product specs. ${featureExample}
+- specs: 8–16 verified { label, value } rows (${request.languageMix === "bangla" ? "label ও value বাংলায়/ইংরেজি ইউনিটে" : "clean English labels & verified values"}).
+- bullets: "Benefits & Usability" items (${isBanglaProse ? "প্রতিটি পয়েন্ট অবশ্যই সাবলীল বাংলা লিপিতে লিখুন!" : "in crisp English"}).
+- whyChoose: "Why Choose This Product" items (${isBanglaProse ? "প্রতিটি পয়েন্ট অবশ্যই সাবলীল বাংলা লিপিতে লিখুন!" : "in crisp English"}).
+- packageContents: Confirmed box items formatted as "1 x [Item]" (${request.languageMix === "bangla" ? "যেমন: 1 x রিচার্জেবল ডেস্ক ল্যাম্প" : "e.g., 1 x Rechargeable Desk Lamp"}).
+- howToUse: Clear step-by-step usage instructions (${isBanglaProse ? "অবশ্যই বাংলা লিপিতে লিখুন!" : "in crisp English"}).
+- closingCta: 1–2 sentences mentioning "${request.brand}", nationwide Cash on Delivery, and parcel inspection, written in the exact ${request.tone.toUpperCase()} tone (${isBanglaProse ? "অবশ্যই বাংলা লিপিতে লিখুন!" : "in English"}).
+- highlights: 4–6 short 2–5 word chips (${request.languageMix === "bangla" ? "বাংলায়" : "in English"}).
+- focusKeywords: 4–6 search phrases.
 - tags: 7–12 commerce tags.
-- faq: 4–6 helpful Q&A pairs answering genuine buyer questions (setup, power/charging, dimensions, box contents, Cash on Delivery).
-- imageAltText: Descriptive 75–120 char English alt text.
-- social: Ready-to-post captions for facebook, instagram (with 8–12 relevant hashtags), and whatsapp.
+- faq: 4–6 Q&A pairs answering real buyer questions (${isBanglaProse ? "প্রশ্ন ও উত্তর অবশ্যই বাংলা লিপিতে লিখুন!" : "in English"}).
+- imageAltText: 75–120 char descriptive English alt text.
+- social: Ready-to-post captions for facebook, instagram (with hashtags), and whatsapp (${isBanglaProse ? "বাংলা ও ইংরেজি মিশিয়ে ন্যাচারাল ক্যাপশন" : "in English"}).
 
-DESCRIPTION HTML & PLAIN TEXT
-${recipe}
-- The <h2> MUST match seoTitle.
-- Mention "${request.brand}" naturally at least once (e.g., in the closing ordering/delivery assurance).
-- Do NOT put FAQs inside formattedHtml — FAQs belong in the faq array.
-- plainText MUST contain the complete structured product description (Title, Overview, Key Features, Specifications of ${identity.productName}, Benefits & Usability, Why Choose This Product, Packaging Content, How to Use, and ${request.brand} ordering assurance) formatted cleanly with line breaks so merchants can paste it directly into plain-text marketplaces or social shops.
-- Rules: NO <html>, <head>, <body>, <style>, <script>, CSS classes, markdown (** or ##), or placeholders ([Product], TBD, N/A).
+FINAL CHECK BEFORE RESPONDING:
+- Did you obey ${request.languageMix.toUpperCase()} (${targets.bangla}% বাংলা / ${targets.english}% English)? ${isBanglaProse ? "Check that overview, keyFeatures[].detail, bullets, whyChoose, howToUse, closingCta, and faq are genuinely written in বাংলা লিপি!" : "Check there are ZERO Bangla characters!"}
+- Did you obey ${request.tone.toUpperCase()} tone${request.tone === "professional" || request.tone === "luxury" ? " (ZERO exclamation marks and ZERO emojis)" : ""}?
+- Are 100% of numbers/specs from the verified list above, with zero placeholders?
 
-Return ONE valid JSON object matching the schema. No markdown fences, no commentary.`;
+Return ONE valid JSON object matching the schema. No markdown fences.`;
+
+  return { system, user };
+}
+
+export interface LanguageRepairPromptInput {
+  deliverables: Partial<Deliverables>;
+  request: GenerationRequestInputs;
+  productName: string;
+}
+
+export function languageRepairPrompt(input: LanguageRepairPromptInput): { system: string; user: string } {
+  const targets = ratioTargets(input.request.languageMix);
+  const system = `You are a bilingual Bangladeshi e-commerce editor. Rewrite the narrative fields of the JSON listing below so it strictly satisfies the requested language mix (${targets.bangla}% Bangla script / ${targets.english}% English) and "${input.request.tone}" tone while keeping 100% of product facts, numbers, specs, and brand "${input.request.brand}" identical.`;
+
+  const user = `TASK: FIX_LANGUAGE_AND_TONE
+
+PRODUCT: ${input.productName}
+STORE: ${input.request.brand}
+REQUIRED TONE: ${input.request.tone}
+${mixInstruction(input.request.languageMix)}
+
+${toneInstruction(input.request.tone)}
+
+CURRENT JSON DRAFT (rewrite the narrative fields into the required script while preserving all verified specs/facts):
+${JSON.stringify(input.deliverables).slice(0, 14000)}
+
+Return the COMPLETE updated deliverables JSON object matching the schema. No markdown fences.`;
 
   return { system, user };
 }
@@ -349,16 +422,16 @@ export function qcPrompt(input: QcPromptInput): { system: string; user: string }
     .map((spec) => `${spec.label}: ${spec.value}`)
     .join("; ");
 
-  const system = `You are a strict e-commerce product quality auditor. You verify 100% factual accuracy against verified research, check layout completeness, language fluency, SEO precision and marketplace compliance.`;
+  const system = `You are a strict e-commerce product quality auditor. Verify 100% factual accuracy, language mix obedience, tone alignment, SEO precision and marketplace compliance.`;
 
   const user = `TASK: QUALITY_REVIEW
 
 TARGET RATIO: ${targets.bangla}% Bangla / ${targets.english}% English
 REQUESTED LAYOUT: ${layoutMeta.label} (${input.request.layoutStyle || "editorial-pro"})
+REQUESTED TONE: ${input.request.tone}
 STORE: ${input.request.brand}
 PRODUCT: ${input.identity.productName}
 VERIFIED SPECS & FACTS: ${allSpecs || "none"}; ${input.research.verifiedFacts.slice(0, 10).join("; ")}
-RESEARCH CONSTRAINTS: avoid ${input.research.claimsToAvoid.join("; ") || "unverifiable claims"}
 
 LISTING TO REVIEW (JSON):
 ${JSON.stringify(
@@ -372,29 +445,13 @@ ${JSON.stringify(
     whyChoose: input.deliverables.whyChoose,
     packageContents: input.deliverables.packageContents,
     plainText: input.deliverables.plainText,
-    formattedHtml: input.deliverables.formattedHtml,
     faq: input.deliverables.faq,
   },
   null,
   1
-).slice(0, 15000)}
+).slice(0, 12000)}
 
-AUDIT THESE CHECKS (use exactly these ids, one entry each):
-- language-ratio: does the copy match the target language mix and read naturally?
-- factual-accuracy: are ALL stated specs, numbers, dimensions, materials and box contents backed by the verified facts above? Flag any invented number!
-- seo-title: keyword-led, ≤68 chars, human, high-intent.
-- meta-description: 125–160 chars, benefit + spec proof + CTA.
-- html-inline-styles: does every HTML block tag carry inline CSS with zero markdown or forbidden tags?
-- structure: are Title, Overview, Key Features, Specifications, Benefits & Usability, Why Choose, and Packaging Content present and well-structured for ${layoutMeta.label}?
-- compliance: no false 100% original claims, medical claims, fake scarcity, or invented warranty.
-- bangla-fluency: natural phrasing and clean terminology (or crisp English when English-only is selected).
-- completeness: are Key Features, Specs, Benefits, Why Choose, Packaging Content, FAQ and Social captions rich and complete?
-- conversion: does the copy clearly communicate everyday value, use cases and buyer confidence?
-
-Scoring: start at 100, subtract up to 12 per fail and 4 per warn. score is an integer 0–100.
-notes: up to 5 concrete fixes if anything needs attention.
-summary: 2–3 concise sentences.
-
+AUDIT CHECKS: language-ratio, factual-accuracy, seo-title, meta-description, html-inline-styles, structure, compliance, bangla-fluency, completeness, conversion.
 Return ONE JSON object matching the schema.`;
 
   return { system, user };
@@ -410,36 +467,53 @@ export interface RefinePromptInput {
 
 export function refinePrompt(input: RefinePromptInput): { system: string; user: string } {
   const layout: DescriptionLayout = input.request.layoutStyle || "editorial-pro";
+  const layoutMeta = getLayoutMeta(layout);
   const targets = ratioTargets(input.request.languageMix);
-  const recipe = layoutPromptRecipe(layout, input.request.brand, input.identity.productName, input.request.languageMix);
 
-  const system = `You are the Principal E-Commerce Copywriter for "${input.request.brand}". You revise an existing product listing according to the merchant's instruction while strictly preserving 100% factual accuracy (never inventing specs) and maintaining clean inline-styled HTML.`;
+  const system = `You are the Principal E-Commerce Copywriter for "${input.request.brand}". Revise the structured product listing JSON according to the merchant's instruction while preserving 100% factual accuracy, "${input.request.tone}" tone, and ${targets.bangla}% Bangla / ${targets.english}% English language rules.`;
 
   const user = `TASK: REFINE_LISTING
 
 INSTRUCTION FROM THE MERCHANT:
 "${input.instruction}"
 
-CURRENT LISTING (JSON):
-${JSON.stringify(input.deliverables).slice(0, 16000)}
+ACTIVE LAYOUT: ${layoutMeta.label} (${layout})
+${mixInstruction(input.request.languageMix)}
+${toneInstruction(input.request.tone)}
+${lengthInstruction(input.request.length)}
 
-FACTUAL CONSTRAINTS (100% real data — never invent specs/numbers outside these):
+FACTUAL CONSTRAINTS (never invent specs/numbers outside these):
 ${[
   ...input.identity.specs.map((spec) => `${spec.label}: ${spec.value}`),
   ...input.research.commonSpecs.map((spec) => `${spec.label}: ${spec.value}`),
   ...input.research.verifiedFacts,
 ].join("; ") || "keep existing verified facts only"}
 
-STYLE: ${toneInstruction(input.request.tone)} ${lengthInstruction(input.request.length)} ${mixInstruction(input.request.languageMix)} Ratio target: ${targets.bangla}/${targets.english}.
-Seller notes/offers: ${input.request.notes || "none"}
+CURRENT LISTING (JSON):
+${JSON.stringify({
+  seoTitle: input.deliverables.seoTitle,
+  shortTitle: input.deliverables.shortTitle,
+  slug: input.deliverables.slug,
+  metaTitle: input.deliverables.metaTitle,
+  metaDescription: input.deliverables.metaDescription,
+  tagline: input.deliverables.tagline,
+  overview: input.deliverables.overview,
+  focusKeywords: input.deliverables.focusKeywords,
+  tags: input.deliverables.tags,
+  highlights: input.deliverables.highlights,
+  keyFeatures: input.deliverables.keyFeatures,
+  bullets: input.deliverables.bullets,
+  whyChoose: input.deliverables.whyChoose,
+  closingCta: input.deliverables.closingCta,
+  specs: input.deliverables.specs,
+  packageContents: input.deliverables.packageContents,
+  howToUse: input.deliverables.howToUse,
+  faq: input.deliverables.faq,
+  imageAltText: input.deliverables.imageAltText,
+  social: input.deliverables.social,
+}).slice(0, 14000)}
 
-RULES
-- Apply the instruction thoroughly across formattedHtml, plainText, keyFeatures, overview, bullets, whyChoose and any affected SEO/FAQ fields so the entire deliverable stays consistent.
-- If the instruction asks for a specific layout style, follow that layout; otherwise follow the active layout recipe below.
-- Keep <h2> equal to seoTitle, keep inline styles on every HTML tag, output zero markdown, and never invent specifications or warranties.
-
-${recipe}
-
+Apply the instruction across overview, keyFeatures, bullets, whyChoose, closingCta, and any affected SEO/FAQ fields so the entire listing updates cohesively.
 Return the COMPLETE updated deliverables JSON object matching the schema. No commentary.`;
 
   return { system, user };

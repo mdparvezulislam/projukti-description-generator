@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { LibrarySummary } from "../types";
 import { refineListing, saveLibraryItem, streamGeneration } from "../lib/api";
+import { renderDescriptionLayoutHtml, renderDescriptionLayoutPlainText } from "../lib/layouts";
 import { formatRelative, qualityLabel, truncate } from "../lib/format";
 import { makeThumbnail } from "../lib/thumbnail";
 import { useStudio } from "./StudioProvider";
@@ -113,7 +114,30 @@ export function GeneratorView() {
     setSaving(true);
     try {
       const thumbnail = image ? await makeThumbnail(image.previewUrl) : undefined;
-      await saveLibraryItem(result, thumbnail);
+      const activeLayout = draft.layoutStyle;
+      const toSave =
+        activeLayout !== (result.input.layoutStyle || "editorial-pro") && result.deliverables.keyFeatures?.length
+          ? {
+              ...result,
+              input: { ...result.input, layoutStyle: activeLayout },
+              deliverables: {
+                ...result.deliverables,
+                formattedHtml: renderDescriptionLayoutHtml(
+                  result.deliverables,
+                  result.identity,
+                  { brand: result.input.brand, languageMix: result.input.languageMix, tone: result.input.tone },
+                  activeLayout
+                ),
+                plainText: renderDescriptionLayoutPlainText(
+                  result.deliverables,
+                  result.identity,
+                  { brand: result.input.brand, languageMix: result.input.languageMix, tone: result.input.tone },
+                  activeLayout
+                ),
+              },
+            }
+          : result;
+      await saveLibraryItem(toSave, thumbnail);
       await refreshAll();
       toast("Saved to your library.", "success");
     } catch (caught) {
@@ -193,6 +217,14 @@ export function GeneratorView() {
             onRefine={handleRefine}
             refining={refining}
             refineDisabled={config?.demoMode ?? false}
+            activeLayout={draft.layoutStyle}
+            onLayoutChange={(layoutStyle) => patchDraft({ layoutStyle })}
+            pendingStyle={{
+              brand: draft.brand,
+              tone: draft.tone,
+              length: draft.length,
+              languageMix: draft.languageMix,
+            }}
           />
         ) : (
           <IdleStudio
@@ -301,7 +333,7 @@ function IdleStudio({
           <p className="flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-[0.1em] text-brand-dark">
             <Search className="h-3.5 w-3.5" aria-hidden /> What you get
           </p>
-          <span className="text-[10px] font-bold uppercase tracking-wide text-muted">typical run 20–60s</span>
+          <span className="text-[10px] font-bold uppercase tracking-wide text-muted">typical run 10–20s</span>
         </div>
         <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {[
